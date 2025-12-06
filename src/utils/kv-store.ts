@@ -110,18 +110,7 @@ export async function getCustomDataCategories<T extends object>(
         `/custommodules/${moduleId}/customdatacategories`,
     );
 
-    return categories.map((category) => {
-        const { data, ...rest } = category;
-
-        let parsedData: T;
-
-        parsedData = safeParseJSON(data, {} as T);
-
-        return {
-            ...rest,
-            ...parsedData,
-        };
-    });
+    return categories as (T & CustomModuleDataCategory)[];
 }
 
 /**
@@ -218,6 +207,7 @@ export async function getCustomDataValues<T extends object>(
 
     return values.map((val) => {
         const { value, ...rest } = val;
+        const valueId = rest.id;
 
         if (value == null) {
             throw new Error(
@@ -230,6 +220,7 @@ export async function getCustomDataValues<T extends object>(
         return {
             ...rest,
             ...parsedData,
+            valueId,
         };
     });
 }

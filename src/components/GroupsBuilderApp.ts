@@ -1,0 +1,343 @@
+/**
+ * Main Application Component - Groups Builder
+ */
+
+import type { AppState, FormData, Campus, AgeGroup, GroupTemplate, GroupType, GroupDbField } from '../models/types';
+import { MasterDataService } from '../services/MasterDataService';
+import { GroupCreationOrchestrator } from '../services/GroupCreationOrchestrator';
+import { TemplateStore } from '../services/TemplateStore';
+import { Step1Form } from './Step1Form';
+import { Step2Confirmation } from './Step2Confirmation';
+import { LoadingSpinner } from './LoadingSpinner';
+import { TemplateSelection } from './TemplateSelection';
+import { TemplateEditor } from './TemplateEditor';
+import { GROUP_CONFIG } from '../config/constants';
+import { GroupFieldsService } from '../services/GroupFieldsService';
+
+export class GroupsBuilderApp {
+    private state: AppState;
+    private container: HTMLElement;
+    private baseUrl: string;
+    private campuses: Campus[] = [];
+    private ageGroups: AgeGroup[] = [];
+    private groupTypes: GroupType[] = [];
+    private groupDbFields: GroupDbField[] = [];
+
+    constructor(container: HTMLElement, baseUrl: string) {
+        this.container = container;
+        this.baseUrl = baseUrl;
+        this.state = {
+            currentStep: 0,
+            formData: {
+                groupName: '',
+                campusId: null,
+                communityIds: [],
+                leaderId: null,
+                hubLeaderId: null,
+                targetGroupId: null,
+                weekday: null,
+                meetingTime: '',
+                meetingRhythmId: null,
+                groupStatusId: GROUP_CONFIG.GROUP_STATUS_ID,
+                groupFields: {},
+            },
+            createdGroupId: null,
+            isLoading: true,
+            error: null,
+            templates: [],
+            isEditingTemplate: false,
+        };
+    }
+
+    async init(): Promise<void> {
+        try {
+            this.render();
+            await this.loadMasterData();
+            await this.loadTemplates();
+            this.state.isLoading = false;
+            this.render();
+        } catch (error) {
+            this.state.isLoading = false;
+            this.state.error =
+                error instanceof Error
+                    ? error.message
+                    : 'Failed to initialize the application. Please refresh the page.';
+            this.render();
+        }
+    }
+
+    private async loadMasterData(): Promise<void> {
+        const [campuses, ageGroups, groupTypes, groupDbFields] = await Promise.all([
+            MasterDataService.getCampuses(),
+            MasterDataService.getAgeGroups(),
+            MasterDataService.getGroupTypes(),
+            GroupFieldsService.getGroupFields(),
+        ]);
+
+        console.log('Loaded campuses:', campuses);
+        console.log('Loaded ageGroups:', ageGroups);
+
+        this.campuses = campuses;
+        this.ageGroups = ageGroups;
+        this.groupTypes = groupTypes;
+        this.groupDbFields = groupDbFields;
+    }
+
+    private async loadTemplates(): Promise<void> {
+        try {
+            this.state.templates = await TemplateStore.loadTemplates();
+            console.log('Loaded templates:', this.state.templates);
+        } catch (error) {
+            console.error('Failed to load templates:', error);
+            this.state.templates = [];
+        }
+    }
+
+    private handleSelectTemplate(template: GroupTemplate): void {
+        this.state.selectedTemplate = template;
+        this.state.formData.templateId = template.id;
+        this.state.formData.campusId = template.campusId;
+        this.state.formData.communityIds = template.ageGroupIds;
+        this.state.formData.targetGroupId = template.targetGroupId ?? null;
+        this.state.formData.weekday = template.weekday ?? null;
+        this.state.formData.meetingTime = template.meetingTime ?? '';
+        this.state.formData.meetingRhythmId = template.meetingRhythmId ?? null;
+        this.state.formData.groupStatusId = template.groupStatusId ?? GROUP_CONFIG.GROUP_STATUS_ID;
+        this.state.formData.groupFields = { ...(template.groupFields || {}) };
+        this.state.currentStep = 1;
+        this.state.error = null;
+        this.render();
+    }
+
+    private handleCreateFromScratch(): void {
+        this.state.selectedTemplate = undefined;
+        this.state.formData.templateId = undefined;
+        this.state.formData.campusId = null;
+        this.state.formData.communityIds = [];
+        this.state.formData.targetGroupId = null;
+        this.state.formData.weekday = null;
+        this.state.formData.meetingTime = '';
+        this.state.formData.meetingRhythmId = null;
+        this.state.formData.groupStatusId = GROUP_CONFIG.GROUP_STATUS_ID;
+        this.state.formData.groupFields = {};
+        this.state.currentStep = 1;
+        this.state.error = null;
+        this.render();
+    }
+
+    private handleCreateTemplate(): void {
+        this.state.selectedTemplate = null as any;
+        this.state.isEditingTemplate = true;
+        this.state.currentStep = 0.5;
+        this.state.error = null;
+        this.render();
+    }
+
+    private handleEditTemplate(template: GroupTemplate): void {
+        this.state.selectedTemplate = template;
+        this.state.isEditingTemplate = true;
+        this.state.currentStep = 0.5;
+        this.state.error = null;
+        this.render();
+    }
+
+    private async handleSaveTemplate(template: GroupTemplate): Promise<void> {
+        this.state.isLoading = true;
+        this.state.error = null;
+        this.render();
+
+        try {
+            if (template.id) {
+                await TemplateStore.updateTemplate(template.id, template);
+            } else {
+                await TemplateStore.saveTemplate(template);
+            }
+
+            await this.loadTemplates();
+            this.state.selectedTemplate = undefined;
+            this.state.isEditingTemplate = false;
+            this.state.currentStep = 0;
+            this.state.isLoading = false;
+            this.render();
+        } catch (error) {
+            this.state.isLoading = false;
+            this.state.error =
+                error instanceof Error
+                    ? error.message
+                    : 'Failed to save template. Please try again.';
+            this.render();
+        }
+    }
+
+    private async handleDeleteTemplate(templateId: string): Promise<void> {
+        this.state.isLoading = true;
+        this.state.error = null;
+        this.render();
+
+        try {
+            await TemplateStore.deleteTemplate(templateId);
+            await this.loadTemplates();
+            this.state.selectedTemplate = undefined;
+            this.state.isEditingTemplate = false;
+            this.state.currentStep = 0;
+            this.state.isLoading = false;
+            this.render();
+        } catch (error) {
+            this.state.isLoading = false;
+            this.state.error =
+                error instanceof Error
+                    ? error.message
+                    : 'Failed to delete template. Please try again.';
+            this.render();
+        }
+    }
+
+    private async handleFormSubmit(formData: FormData): Promise<void> {
+        this.state.isLoading = true;
+        this.state.error = null;
+        this.render();
+
+        try {
+            const createdGroup = await GroupCreationOrchestrator.createGroupWithAllSettings(
+                formData,
+                this.state.selectedTemplate
+            );
+
+            this.state.formData = formData;
+            this.state.createdGroupId = createdGroup.id;
+            this.state.currentStep = 2;
+            this.state.isLoading = false;
+            this.render();
+        } catch (error) {
+            this.state.isLoading = false;
+            this.state.error =
+                error instanceof Error
+                    ? error.message
+                    : 'An unexpected error occurred. Please try again.';
+            this.render();
+        }
+    }
+
+    private handleCreateAnother(): void {
+        this.state = {
+            currentStep: 0,
+            formData: {
+                groupName: '',
+                campusId: null,
+                communityIds: [],
+                leaderId: null,
+                hubLeaderId: null,
+                targetGroupId: null,
+                weekday: null,
+                meetingTime: '',
+                meetingRhythmId: null,
+                groupStatusId: GROUP_CONFIG.GROUP_STATUS_ID,
+                groupFields: {},
+            },
+            createdGroupId: null,
+            isLoading: false,
+            error: null,
+            templates: this.state.templates,
+            isEditingTemplate: false,
+        };
+        this.render();
+    }
+
+    render(): void {
+        this.container.innerHTML = '';
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'groups-builder';
+
+        // Header
+        const header = document.createElement('div');
+        header.innerHTML = `
+            <h1>Groups Builder</h1>
+            <p class="subtitle">Erstellen Sie einfach und schnell neue eGroups mit allen erforderlichen Einstellungen.</p>
+        `;
+        wrapper.appendChild(header);
+
+        // Error Message
+        if (this.state.error) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error-message';
+            errorDiv.textContent = this.state.error;
+            wrapper.appendChild(errorDiv);
+        }
+
+        // Content based on state
+        if (this.state.isLoading) {
+            const loadingMessage = 
+                this.state.currentStep === 0 ? 'Lade Daten...' :
+                this.state.currentStep === 1 ? 'Lade Formular...' :
+                this.state.currentStep === 2 ? 'Gruppe wird erstellt... Dies kann einen Moment dauern.' :
+                'Wird geladen...';
+
+            const loading = new LoadingSpinner(loadingMessage);
+            wrapper.appendChild(loading.render());
+        } else if (this.state.currentStep === 0 && !this.state.isEditingTemplate) {
+            const templateSelection = new TemplateSelection(
+                this.state.templates || [],
+                this.campuses,
+                this.ageGroups,
+                this.handleSelectTemplate.bind(this),
+                this.handleCreateFromScratch.bind(this),
+                this.handleCreateTemplate.bind(this),
+                this.handleEditTemplate.bind(this),
+                this.handleDeleteTemplate.bind(this)
+            );
+            wrapper.appendChild(templateSelection.render());
+        } else if (this.state.currentStep === 0.5 && this.state.isEditingTemplate) {
+            const templateEditor = new TemplateEditor(
+                this.state.selectedTemplate || null,
+                this.campuses,
+                this.ageGroups,
+                this.groupTypes,
+                this.groupDbFields,
+                this.handleSaveTemplate.bind(this),
+                () => {
+                    this.state.isEditingTemplate = false;
+                    this.state.currentStep = 0;
+                    this.render();
+                },
+                this.handleDeleteTemplate.bind(this),
+                this.baseUrl
+            );
+            wrapper.appendChild(templateEditor.render());
+        } else if (this.state.currentStep === 1) {
+            const step1 = new Step1Form(
+                this.state.formData,
+                this.campuses,
+                this.ageGroups,
+                this.handleFormSubmit.bind(this),
+                this.state.selectedTemplate,
+                this.baseUrl,
+                this.groupDbFields
+            );
+            wrapper.appendChild(step1.render());
+        } else if (this.state.currentStep === 2 && this.state.createdGroupId) {
+            const step2 = new Step2Confirmation(
+                this.state.createdGroupId,
+                this.state.formData.groupName,
+                this.baseUrl,
+                this.handleCreateAnother.bind(this),
+                async (template) => {
+                    this.state.isLoading = true;
+                    this.render();
+                    try {
+                        await TemplateStore.saveTemplate(template);
+                        await this.loadTemplates();
+                        this.state.error = 'Vorlage erfolgreich gespeichert!';
+                    } catch (error) {
+                        this.state.error = 'Fehler beim Speichern der Vorlage.';
+                    }
+                    this.state.isLoading = false;
+                    this.render();
+                }
+            );
+            wrapper.appendChild(step2.render());
+        }
+
+        this.container.appendChild(wrapper);
+    }
+}

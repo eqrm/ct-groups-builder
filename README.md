@@ -1,114 +1,69 @@
-# ChurchTools Extension Boilerplate
+# Groups Builder (ChurchTools Extension)
 
-This project provides a boilerplate for building your own extension for [ChurchTools](https://www.church.tools).
+An opinionated [ChurchTools](https://www.church.tools) extension that builds eGroups end-to-end: select or design a template, collect the minimal inputs, and create a fully configured group (type, roles, parent/child relations, and custom fields) in one go.
 
-## Getting Started
+## What it does
+- Two-step wizard for group creation with confirmation and “create another” flow.
+- Template management (create, edit, delete) backed by the ChurchTools custom module KV store.
+- Pulls master data (campuses, age/target groups, group types, custom DB fields) directly from the API.
+- Applies the project defaults from `src/config/constants.ts` (group category, status, parent group, flow groups, default roles, settings).
+- Packs a ready-to-upload ZIP (`npm run deploy` → `releases/`).
 
-### Prerequisites
+## Prerequisites
+- Node.js 18+ and npm.
+- ChurchTools account with permission to install/upload extensions and manage the target custom module.
 
--   Node.js (version compatible with the project)
--   npm or yarn
+## Setup
+1. Install dependencies:
+     ```bash
+     npm install
+     ```
+2. Create `.env` with your ChurchTools details (used for local dev and packaging):
+     ```bash
+     VITE_BASE_URL=https://your.church.tools
+     VITE_KEY=groups-builder            # Must match the extension shorty in ChurchTools
+     VITE_USERNAME=dev.user@church.tools # Optional: auto-login for dev server
+     VITE_PASSWORD=your-password         # Optional: auto-login for dev server
+     ```
+     - In production, `base_url` is injected by ChurchTools; `VITE_BASE_URL` is only needed for local dev.
+     - `VITE_KEY` is also used to look up the custom module for template storage.
+3. Adjust default IDs and settings in `src/config/constants.ts` to match your ChurchTools instance (group category/type/status IDs, parent group, flow group IDs, role IDs, and signup settings).
 
-### Installation
-
-1. Clone the repository
-2. Install dependencies:
+## Local development
+- Start the Vite dev server with hot reload:
     ```bash
-    npm install
+    npm run dev
+    ```
+- Make sure your ChurchTools instance allows requests from your dev origin (e.g., `http://localhost:5173`). If Safari blocks login, use HTTPS locally (e.g., via mkcert) and/or a Vite proxy so cookies are treated as first-party.
+
+## Build & preview
+- Production build:
+    ```bash
+    npm run build
+    ```
+- Preview the built app locally:
+    ```bash
+    npm run preview
     ```
 
-### Optional: Using Dev Container
+## Package & deploy to ChurchTools
+- Create an installable ZIP (build + package):
+    ```bash
+    npm run deploy
+    ```
+    Output: `releases/<name>-v<version>-<git-hash>.zip`.
+- In ChurchTools Admin: `Extensions → Upload Extension`, select the ZIP, and install. The extension key must match `VITE_KEY`.
 
-This project includes a dev container configuration. If you use VS Code with the "Dev Containers" extension, you can:
+## How it works (high level)
+- `src/main.ts` bootstraps the app, sets the ChurchTools base URL, performs optional dev auto-login, and exposes the extension key.
+- `GroupsBuilderApp` orchestrates the UI steps:
+    - Template selection or creation (`TemplateSelection`, `TemplateEditor`, stored via `TemplateStore` in the CT KV store for this extension).
+    - Group form (`Step1Form`) prefilled from a template and enriched with master data (campuses, age groups, group types, custom DB fields via `MasterDataService` and `GroupFieldsService`).
+    - Group creation and confirmation (`GroupCreationOrchestrator`, `Step2Confirmation`).
+- Packaging is handled by `scripts/package.js`, which zips `dist/` (maps excluded) into `releases/` with version and git hash.
 
-1. Clone the repository
-2. Open it in VS Code
-3. Click the Remote Indicator in the bottom-left corner of VS Code status bar
-4. Select "Reopen in Container"
-
-The container includes the tools mentioned in the prerequisites pre-installed and also runs `npm install` on startup.
-
-## Configuration
-
-Copy `.env-example` to `.env` and fill in your data.
-
-In the `.env` file, configure the necessary constants for your project. This file is included in `.gitignore` to prevent sensitive data from being committed to version control.
-
-## Development and Deployment
-
-### Development Server
-
-Start a development server with hot-reload:
-
-```bash
-npm run dev
-```
-
-> **Note:** For local development, make sure to configure CORS in your ChurchTools
-> instance to allow requests from your local development server
-> (typically `http://localhost:5173`).
-> This can be done in the ChurchTools admin settings under:
-> "System Settings" > "Integrations" > "API" > "Cross-Origin Resource Sharing"
->
-> If login works in Chrome but not in Safari, the issue is usually that Safari has stricter cookie handling:
-> - Safari blocks `Secure; SameSite=None` cookies on `http://localhost` (Chrome allows them in dev).
-> - Safari also blocks cookies if the API is on another domain (third‑party cookies).
->
-> **Fix:**
-> 1. Use a Vite proxy so API calls go through your local server (`/api → https://xyz.church.tools`). This makes cookies look first‑party.
-> 2. Run your dev server with **HTTPS**. You can generate a local trusted certificate with [mkcert](https://github.com/FiloSottile/mkcert).
->
-> With proxy + HTTPS, Safari will accept and store cookies just like Chrome.
-
-### Building for Production
-
-To create a production build:
-
-```bash
-npm run build
-```
-
-### Preview Production Build
-
-To preview the production build locally:
-
-```bash
-npm run preview
-```
-
-### Deployment
-
-To build and package your extension for deployment:
-
-```bash
-npm run deploy
-```
-
-This command will:
-
-1. Build the project
-2. Package it using the `scripts/package.js` script
-
-You can find the package in the `releases` directory.
-
-## API
-
-Following endpoints are available. Permissions are possible per route. Types are documented in `ct-types.d.ts` (CustomModuleCreate, CustomModuleDataCategoryCreate, CustomModuleDataValueCreate)
-
-GET `/custommodules` get all extensions  
-GET `/custommodules/{extensionkey}` get an extensions by its key  
-GET `/custommodules/{moduleId}` get an extension by its ID
-
-GET `/custommodules/{moduleId}/customdatacategories`  
-POST `/custommodules/{moduleId}/customdatacategories`  
-PUT `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}`  
-DELETE `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}`
-
-GET `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues`  
-POST `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues`  
-PUT `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues/{valueId}`  
-DELETE `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues/{valueId}`
+## API note
+The extension uses the ChurchTools custom module API (see `src/utils/kv-store.ts`) to persist templates in the module whose shorty matches `VITE_KEY`.
 
 ## Support
-
 For questions about the ChurchTools API, visit the [Forum](https://forum.church.tools).

@@ -1,0 +1,635 @@
+/**
+ * Step 1: Group Creation Form
+ */
+
+import type {
+    FormData,
+    Campus,
+    AgeGroup,
+    GroupTemplate,
+    RuntimeField,
+    GroupDbField,
+    GroupFieldValue,
+} from '../models/types';
+import { GROUP_STATUS_OPTIONS } from '../config/constants';
+import { SearchService } from '../services/SearchService';
+import { SearchModal } from './SearchModal';
+
+export class Step1Form {
+    private formData: FormData;
+    private campuses: Campus[];
+    private ageGroups: AgeGroup[];
+    private onSubmit: (formData: FormData) => void;
+    private template?: GroupTemplate;
+    private container: HTMLElement | null = null;
+    private baseUrl?: string;
+    private groupDbFields: GroupDbField[];
+    private customFieldValues: Record<string, GroupFieldValue>;
+
+    constructor(
+        formData: FormData,
+        campuses: Campus[],
+        ageGroups: AgeGroup[],
+        onSubmit: (formData: FormData) => void,
+        template?: GroupTemplate,
+        baseUrl?: string,
+        groupDbFields: GroupDbField[] = []
+    ) {
+        this.formData = { ...formData };
+        this.campuses = campuses;
+        this.ageGroups = ageGroups;
+        this.onSubmit = onSubmit;
+        this.template = template;
+        this.baseUrl = baseUrl;
+        this.groupDbFields = groupDbFields;
+        this.customFieldValues = { ...(formData.groupFields || template?.groupFields || {}) };
+        this.formData.groupFields = this.customFieldValues;
+    }
+
+    private getVisibleGroupFields(): GroupDbField[] {
+        const EXCLUDED_GROUP_FIELD_KEYS = new Set([
+            'name',
+            'groupTypeId',
+            'groupCategoryId',
+            'groupStatusId',
+            'visibility',
+            'campusId',
+            'ageGroupIds',
+            'targetGroupId',
+            'weekday',
+            'meetingTime',
+            'maxMembers',
+            'groupMeetingTemplateId',
+            'signUpOpeningDate',
+            'signUpClosingDate',
+            'color',
+        ]);
+
+        const ALLOWED_SYSTEM_FIELDS = new Set(['meetingRhythmId']);
+
+        return this.groupDbFields
+            .filter((field) => !EXCLUDED_GROUP_FIELD_KEYS.has(field.key))
+            .filter((field) => !field.hideInFrontend)
+            .filter((field) => field.createdByChurch === true || ALLOWED_SYSTEM_FIELDS.has(field.key) || (Array.isArray(field.options) && field.options.length > 0))
+            .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    }
+
+    private setCustomFieldValue(key: string, value: GroupFieldValue | undefined): void {
+        if (value === undefined || value === null || value === '') {
+            delete this.customFieldValues[key];
+        } else {
+            this.customFieldValues[key] = value;
+        }
+        this.formData.groupFields = { ...this.customFieldValues };
+    }
+
+    private parseValue(raw: string): string | number {
+        const num = Number(raw);
+        return Number.isFinite(num) && raw.trim() !== '' ? num : raw;
+    }
+
+    private createCustomFieldControl(field: GroupDbField): HTMLElement {
+        const type = field.fieldType?.internCode;
+        const currentValue = this.customFieldValues[field.key];
+
+        if (type === 'checkbox') {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'form-group checkbox';
+            const label = document.createElement('label');
+            label.className = 'checkbox-label';
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.checked = Boolean(currentValue);
+            input.addEventListener('change', () => this.setCustomFieldValue(field.key, input.checked));
+            label.appendChild(input);
+            label.appendChild(document.createTextNode('Aktiv'));
+            wrapper.appendChild(label);
+            return wrapper;
+        }
+
+        if (type === 'select' || type === 'radioselect') {
+            const select = document.createElement('select');
+            select.name = `dbfield_${field.key}`;
+
+            const options = Array.isArray(field.options) ? field.options : [];
+            const hasEmpty = field.isNullable !== false;
+            if (hasEmpty) {
+                const emptyOption = document.createElement('option');
+                emptyOption.value = '';
+                emptyOption.textContent = '- Nicht gesetzt -';
+                select.appendChild(emptyOption);
+            }
+
+            const sortedOptions = options
+                .slice()
+                .sort((a, b) => (a.sortKey ?? 0) - (b.sortKey ?? 0));
+
+            if (sortedOptions.length === 0) {
+                const noOpt = document.createElement('option');
+                noOpt.value = '';
+                noOpt.disabled = true;
+                noOpt.textContent = 'Keine Optionen verfügbar';
+                select.appendChild(noOpt);
+            } else {
+                sortedOptions.forEach((opt) => {
+                    const option = document.createElement('option');
+                    option.value = String(opt.id);
+                    option.textContent = opt.name;
+                    option.selected = String(currentValue ?? '') === String(opt.id);
+                    select.appendChild(option);
+                });
+            }
+
+            select.addEventListener('change', () => {
+                const value = select.value;
+                if (value === '') {
+                    this.setCustomFieldValue(field.key, undefined);
+                } else {
+                    this.setCustomFieldValue(field.key, this.parseValue(value));
+                }
+            });
+
+            return select;
+        }
+
+        if (type === 'multiselect') {
+            const select = document.createElement('select');
+            select.name = `dbfield_${field.key}`;
+            select.multiple = true;
+
+            const options = Array.isArray(field.options) ? field.options : [];
+            const currentSet = new Set(
+                Array.isArray(currentValue)
+                    ? currentValue.map((v) => String(v))
+                    : typeof currentValue === 'string'
+                        ? currentValue.split(',').map((v) => v.trim()).filter(Boolean)
+                        : []
+            );
+
+            const sortedOptions = options
+                .slice()
+                .sort((a, b) => (a.sortKey ?? 0) - (b.sortKey ?? 0));
+
+            if (sortedOptions.length === 0) {
+                const noOpt = document.createElement('option');
+                noOpt.value = '';
+                noOpt.disabled = true;
+                noOpt.textContent = 'Keine Optionen verfügbar';
+                select.appendChild(noOpt);
+            } else {
+                sortedOptions.forEach((opt) => {
+                    const option = document.createElement('option');
+                    option.value = String(opt.id);
+                    option.textContent = opt.name;
+                    option.selected = currentSet.has(String(opt.id));
+                    select.appendChild(option);
+                });
+            }
+
+            // Make multiselect options visible without extra click
+            const visibleRows = Math.min(6, Math.max(sortedOptions.length || 3, 3));
+            select.size = visibleRows;
+
+            select.addEventListener('change', () => {
+                const selectedValues = Array.from(select.selectedOptions).map((o) => this.parseValue(o.value));
+                this.setCustomFieldValue(field.key, selectedValues.length > 0 ? selectedValues : undefined);
+            });
+
+            return select;
+        }
+
+        if (type === 'number') {
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.value = currentValue != null ? String(currentValue) : '';
+            input.addEventListener('input', () => {
+                const value = input.value;
+                this.setCustomFieldValue(field.key, value === '' ? undefined : Number(value));
+            });
+            return input;
+        }
+
+        if (type === 'date' || type === 'datetime') {
+            const input = document.createElement('input');
+            input.type = type === 'datetime' ? 'datetime-local' : 'date';
+            input.value = typeof currentValue === 'string' ? currentValue : '';
+            input.addEventListener('input', () => {
+                const value = input.value;
+                this.setCustomFieldValue(field.key, value === '' ? undefined : value);
+            });
+            return input;
+        }
+
+        if (type === 'textarea') {
+            const textarea = document.createElement('textarea');
+            textarea.value = typeof currentValue === 'string' ? currentValue : '';
+            textarea.addEventListener('input', () => {
+                const value = textarea.value;
+                this.setCustomFieldValue(field.key, value === '' ? undefined : value);
+            });
+            return textarea;
+        }
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = currentValue != null ? String(currentValue) : '';
+        input.addEventListener('input', () => {
+            const value = input.value;
+            this.setCustomFieldValue(field.key, value === '' ? undefined : value);
+        });
+        return input;
+    }
+
+    private isRuntime(field: RuntimeField): boolean {
+        if (!this.template?.runtimeFields || this.template.runtimeFields.length === 0) {
+            return true;
+        }
+        return this.template.runtimeFields.includes(field);
+    }
+
+    private isFormValid(): boolean {
+        return (
+            (!!this.formData.groupName.trim() || !this.isRuntime('groupName')) &&
+            (this.formData.campusId !== null || !this.isRuntime('campusId')) &&
+            (this.formData.communityIds.length > 0 || !this.isRuntime('communityIds')) &&
+            (this.formData.leaderId !== null || !this.isRuntime('leaderId')) &&
+            (this.formData.groupStatusId !== null || !this.isRuntime('groupStatusId'))
+        );
+    }
+
+    private handleSubmit(e: Event): void {
+        e.preventDefault();
+        if (this.isFormValid()) {
+            this.onSubmit(this.formData);
+        }
+    }
+
+    private handleCommunityChange(ageGroupId: number, checked: boolean): void {
+        if (checked) {
+            this.formData.communityIds = [...this.formData.communityIds, ageGroupId];
+        } else {
+            this.formData.communityIds = this.formData.communityIds.filter(
+                (id) => id !== ageGroupId
+            );
+        }
+        this.updateSubmitButton();
+    }
+
+    private updateSubmitButton(): void {
+        if (this.container) {
+            const submitBtn = this.container.querySelector('button[type="submit"]') as HTMLButtonElement;
+            if (submitBtn) {
+                submitBtn.disabled = !this.isFormValid();
+            }
+        }
+    }
+
+    private openPersonModal(label: string, onSelect: (id: number, display: string) => void): void {
+        const modal = new SearchModal({
+            title: label,
+            placeholder: 'Name oder ID eingeben',
+            fetchResults: (query) => SearchService.searchPersons(query),
+            baseUrl: this.baseUrl,
+            onSelect: (person) => {
+                const display = `${person.name} (ID ${person.id})`;
+                onSelect(person.id, display);
+            },
+        });
+        modal.open();
+    }
+
+    private getNamingPreview(): string {
+        if (!this.template) return '';
+        const prefix = this.template.namingScheme.prefix || '';
+        const suffix = this.template.namingScheme.suffix || '';
+        return `${prefix}${this.formData.groupName || '[Name]'}${suffix}`;
+    }
+
+    render(): HTMLElement {
+        this.container = document.createElement('div');
+        this.container.className = 'step-container';
+
+        let templateInfo = '';
+        if (this.template) {
+            templateInfo = `
+                <div class="template-info-box">
+                    <strong>Verwendete Vorlage:</strong> ${this.template.name}
+                    ${this.template.description ? `<p>${this.template.description}</p>` : ''}
+                </div>
+            `;
+        }
+
+        this.container.innerHTML = `
+            <h2>Schritt 1: Gruppendaten eingeben</h2>
+            <p class="subtitle">Füllen Sie die folgenden Felder aus, um eine neue Group anzulegen.</p>
+            ${templateInfo}
+            
+            <form id="group-form">
+                <!-- Group Name -->
+                <div class="form-group">
+                    <label class="required">Name der eGroup</label>
+                    <input 
+                        type="text" 
+                        id="group-name" 
+                        value="${this.formData.groupName}"
+                        placeholder="z.B. Youth Group Berlin"
+                        ${this.isRuntime('groupName') ? '' : 'disabled'}
+                        required
+                    />
+                    ${this.template ? `<small id="naming-preview" style="color: var(--text-secondary); display: block; margin-top: 0.5rem;">Vorschau: ${this.getNamingPreview()}</small>` : ''}
+                    ${!this.isRuntime('groupName') ? '<small class="text-muted">Durch Vorlage festgelegt</small>' : ''}
+                </div>
+
+                <!-- Campus -->
+                <div class="form-group">
+                    <label class="required">Standort</label>
+                    <select id="campus-select" ${this.isRuntime('campusId') ? '' : 'disabled'} required>
+                        <option value="">-- Bitte wählen --</option>
+                        ${this.campuses
+                            .map(
+                                (campus) => `
+                            <option value="${campus.id}" ${this.formData.campusId === campus.id ? 'selected' : ''}>
+                                ${campus.name}
+                            </option>
+                        `
+                            )
+                            .join('')}
+                    </select>
+                    ${!this.isRuntime('campusId') ? '<small class="text-muted">Durch Vorlage festgelegt</small>' : ''}
+                </div>
+
+                <!-- Communities -->
+                <div class="form-group">
+                    <label class="required">Communities</label>
+                    <div class="checkbox-group" id="communities-group">
+                        ${this.ageGroups
+                            .map((ageGroup) => {
+                                const isChecked = this.formData.communityIds.includes(ageGroup.id);
+                                return `
+                                <div class="checkbox-item">
+                                    <input 
+                                        type="checkbox" 
+                                        id="community-${ageGroup.id}" 
+                                        value="${ageGroup.id}"
+                                        ${isChecked ? 'checked' : ''}
+                                        ${this.isRuntime('communityIds') ? '' : 'disabled'}
+                                    />
+                                    <label for="community-${ageGroup.id}">${ageGroup.name}</label>
+                                </div>
+                            `;
+                            })
+                            .join('')}
+                    </div>
+                    ${!this.isRuntime('communityIds') ? '<small class="text-muted">Durch Vorlage festgelegt</small>' : ''}
+                </div>
+
+                <!-- Leader -->
+                <div class="form-group">
+                    <label class="required">Leiter</label>
+                    ${this.isRuntime('leaderId')
+                        ? `
+                            <div class="search-input-display">
+                                <input 
+                                    type="text" 
+                                    id="leader-search" 
+                                    value="${this.formData.leaderId ? `ID ${this.formData.leaderId}` : ''}"
+                                    placeholder="Person auswählen"
+                                    autocomplete="off"
+                                    readonly
+                                    required
+                                />
+                                <button type="button" class="btn btn-secondary" id="leader-open-modal">Suchen</button>
+                            </div>
+                          `
+                        : '<small class="text-muted">Durch Vorlage festgelegt</small>'}
+                </div>
+
+                <!-- Hub Leader (optional) -->
+                <div class="form-group">
+                    <label>Hub-Leiter (optional)</label>
+                    ${this.isRuntime('hubLeaderId')
+                        ? `
+                            <div class="search-input-display">
+                                <input 
+                                    type="text" 
+                                    id="hub-leader-search" 
+                                    value="${this.formData.hubLeaderId ? `ID ${this.formData.hubLeaderId}` : ''}"
+                                    placeholder="Person auswählen"
+                                    autocomplete="off"
+                                    readonly
+                                />
+                                <button type="button" class="btn btn-secondary" id="hub-leader-open-modal">Suchen</button>
+                            </div>
+                          `
+                        : '<small class="text-muted">Durch Vorlage festgelegt</small>'}
+                </div>
+
+                <div class="form-group">
+                    <label>Zielgruppe</label>
+                    ${this.isRuntime('targetGroupId')
+                        ? `
+                            <select id="target-group-id">
+                                <option value="">-- Nicht gesetzt --</option>
+                                <option value="33" ${this.formData.targetGroupId === 33 ? 'selected' : ''}>Keine (33)</option>
+                            </select>
+                          `
+                        : '<small class="text-muted">Durch Vorlage festgelegt</small>'}
+                </div>
+
+                <div class="form-group">
+                    <label>Wochentag</label>
+                    ${this.isRuntime('weekday')
+                        ? `
+                            <select id="weekday-select">
+                                <option value="">-- Nicht gesetzt --</option>
+                                <option value="0" ${this.formData.weekday === 0 ? 'selected' : ''}>Sonntag</option>
+                                <option value="1" ${this.formData.weekday === 1 ? 'selected' : ''}>Montag</option>
+                                <option value="2" ${this.formData.weekday === 2 ? 'selected' : ''}>Dienstag</option>
+                                <option value="3" ${this.formData.weekday === 3 ? 'selected' : ''}>Mittwoch</option>
+                                <option value="4" ${this.formData.weekday === 4 ? 'selected' : ''}>Donnerstag</option>
+                                <option value="5" ${this.formData.weekday === 5 ? 'selected' : ''}>Freitag</option>
+                                <option value="6" ${this.formData.weekday === 6 ? 'selected' : ''}>Samstag</option>
+                            </select>
+                          `
+                        : '<small class="text-muted">Durch Vorlage festgelegt</small>'}
+                </div>
+
+                <div class="form-group">
+                    <label>Uhrzeit</label>
+                    ${this.isRuntime('meetingTime')
+                        ? `
+                            <input
+                                type="time"
+                                id="meeting-time"
+                                value="${this.formData.meetingTime || ''}"
+                                placeholder="HH:MM"
+                            />
+                          `
+                        : '<small class="text-muted">Durch Vorlage festgelegt</small>'}
+                </div>
+
+                <div class="form-group">
+                    <label>Status</label>
+                    ${this.isRuntime('groupStatusId')
+                        ? `
+                            <select id="group-status">
+                                ${GROUP_STATUS_OPTIONS.map(({ value, label }) => `
+                                    <option value="${value}" ${this.formData.groupStatusId === value ? 'selected' : ''}>${label}</option>
+                                `).join('')}
+                            </select>
+                          `
+                        : '<small class="text-muted">Durch Vorlage festgelegt</small>'}
+                </div>
+
+                <div class="button-group">
+                    <button type="submit" class="btn btn-primary" ${!this.isFormValid() ? 'disabled' : ''}>
+                        Gruppe erstellen
+                    </button>
+                </div>
+            </form>
+        `;
+
+        // Insert dynamic custom group fields before the button group
+        const formEl = this.container.querySelector('#group-form') as HTMLFormElement;
+        const customFieldsSection = this.buildCustomGroupFieldsSection();
+        if (formEl && customFieldsSection) {
+            const buttonGroup = formEl.querySelector('.button-group');
+            if (buttonGroup) {
+                formEl.insertBefore(customFieldsSection, buttonGroup);
+            } else {
+                formEl.appendChild(customFieldsSection);
+            }
+        }
+
+        // Attach event listeners
+        const form = this.container.querySelector('#group-form') as HTMLFormElement;
+        form.addEventListener('submit', this.handleSubmit.bind(this));
+
+        const groupNameInput = this.container.querySelector('#group-name') as HTMLInputElement;
+        groupNameInput?.addEventListener('input', (e) => {
+            this.formData.groupName = (e.target as HTMLInputElement).value;
+            if (this.template) {
+                const preview = this.container?.querySelector('#naming-preview');
+                if (preview) {
+                    preview.textContent = `Vorschau: ${this.getNamingPreview()}`;
+                }
+            }
+            this.updateSubmitButton();
+        });
+
+        const campusSelect = this.container.querySelector('#campus-select') as HTMLSelectElement;
+        campusSelect?.addEventListener('change', (e) => {
+            const value = (e.target as HTMLSelectElement).value;
+            this.formData.campusId = value ? parseInt(value) : null;
+            this.updateSubmitButton();
+        });
+
+        const communityCheckboxes = this.container.querySelectorAll(
+            '#communities-group input[type="checkbox"]'
+        );
+        communityCheckboxes.forEach((checkbox: Element) => {
+            checkbox.addEventListener('change', (e: Event) => {
+                const input = e.target as HTMLInputElement;
+                this.handleCommunityChange(parseInt(input.value), input.checked);
+            });
+        });
+
+        const leaderInput = this.container.querySelector('#leader-search') as HTMLInputElement;
+        const leaderBtn = this.container.querySelector('#leader-open-modal') as HTMLButtonElement;
+        if (leaderInput && leaderBtn && this.isRuntime('leaderId')) {
+            const openLeaderModal = () => {
+                this.openPersonModal('Leiter auswählen', (id, display) => {
+                    this.formData.leaderId = id;
+                    leaderInput.value = display;
+                    this.updateSubmitButton();
+                });
+            };
+            leaderInput.addEventListener('click', openLeaderModal);
+            leaderInput.addEventListener('keydown', (e: KeyboardEvent) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openLeaderModal();
+                }
+            });
+            leaderBtn.addEventListener('click', openLeaderModal);
+        }
+
+        const hubInput = this.container.querySelector('#hub-leader-search') as HTMLInputElement;
+        const hubBtn = this.container.querySelector('#hub-leader-open-modal') as HTMLButtonElement;
+        if (hubInput && hubBtn && this.isRuntime('hubLeaderId')) {
+            const openHubModal = () => {
+                this.openPersonModal('Hub-Leiter auswählen', (id, display) => {
+                    this.formData.hubLeaderId = id;
+                    hubInput.value = display;
+                });
+            };
+            hubInput.addEventListener('click', openHubModal);
+            hubInput.addEventListener('keydown', (e: KeyboardEvent) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openHubModal();
+                }
+            });
+            hubBtn.addEventListener('click', openHubModal);
+        }
+
+        const targetGroupInput = this.container.querySelector('#target-group-id') as HTMLSelectElement;
+        if (targetGroupInput && this.isRuntime('targetGroupId')) {
+            targetGroupInput.addEventListener('change', (e) => {
+                const value = (e.target as HTMLSelectElement).value;
+                this.formData.targetGroupId = value === '' ? null : parseInt(value, 10);
+            });
+        }
+
+        const weekdaySelect = this.container.querySelector('#weekday-select') as HTMLSelectElement;
+        if (weekdaySelect && this.isRuntime('weekday')) {
+            weekdaySelect.addEventListener('change', (e) => {
+                const value = (e.target as HTMLSelectElement).value;
+                this.formData.weekday = value === '' ? null : parseInt(value, 10);
+            });
+        }
+
+        const meetingTimeInput = this.container.querySelector('#meeting-time') as HTMLInputElement;
+        if (meetingTimeInput && this.isRuntime('meetingTime')) {
+            meetingTimeInput.addEventListener('input', (e) => {
+                this.formData.meetingTime = (e.target as HTMLInputElement).value;
+            });
+        }
+
+        const groupStatusSelect = this.container.querySelector('#group-status') as HTMLSelectElement;
+        if (groupStatusSelect && this.isRuntime('groupStatusId')) {
+            groupStatusSelect.addEventListener('change', (e) => {
+                const value = (e.target as HTMLSelectElement).value;
+                this.formData.groupStatusId = value ? parseInt(value, 10) : null;
+                this.updateSubmitButton();
+            });
+        }
+
+        return this.container;
+    }
+
+    private buildCustomGroupFieldsSection(): HTMLElement | null {
+        const fields = this.getVisibleGroupFields();
+        if (fields.length === 0) return null;
+
+        const section = document.createElement('div');
+        section.className = 'template-form-section';
+        section.innerHTML = '<h3>Zusätzliche Gruppenfelder</h3>';
+
+        fields.forEach((field) => {
+            const group = document.createElement('div');
+            group.className = 'form-group';
+
+            const labelEl = document.createElement('label');
+            labelEl.textContent = field.name || field.key;
+            group.appendChild(labelEl);
+
+            const control = this.createCustomFieldControl(field);
+            group.appendChild(control);
+
+            section.appendChild(group);
+        });
+
+        return section;
+    }
+}

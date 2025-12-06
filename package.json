@@ -1,7 +1,8 @@
 {
-    "name": "extension-boilerplate",
+    "name": "groups-builder-extension",
     "private": true,
-    "version": "0.0.1",
+    "version": "1.0.0",
+    "description": "ChurchTools extension for automated eGroup creation",
     "type": "module",
     "scripts": {
         "dev": "vite",
