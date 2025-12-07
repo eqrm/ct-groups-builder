@@ -8,7 +8,6 @@ import type {
     AgeGroup,
     RuntimeField,
     GroupType,
-    GroupTypeRole,
     GroupDbField,
     GroupFieldValue,
 } from '../models/types';
@@ -16,13 +15,10 @@ import { SearchService, type SearchResult } from '../services/SearchService';
 import { SearchModal } from './SearchModal';
 import { GroupsService } from '../services/GroupsService';
 import { GROUP_STATUS_OPTIONS, GROUP_CONFIG } from '../config/constants';
-import { RolesService } from '../services/RolesService';
-
-const ROLE_OPTIONS = [
-    { value: 9, label: 'Leiter (9)' },
-    { value: 73, label: 'Hub-Leiter (73)' },
-    { value: 47, label: 'Reporting (47)' },
-];
+import { toast } from '../main';
+import { getConfirmationDialog } from './ConfirmationDialog';
+import { FormValidator, ValidationUI } from '../utils/FormValidator';
+import { FixedMembersEditor } from './FixedMembersEditor';
 
 const EXCLUDED_GROUP_FIELD_KEYS = new Set([
     'name',
@@ -56,12 +52,10 @@ export class TemplateEditor {
     private parentGroupId?: number;
     private runtimeFields: RuntimeField[];
     private groupTypeId?: number;
-    private groupTypeRoles: GroupTypeRole[] = [];
     private baseUrl?: string;
     private groupNameCache = new Map<number, string>();
-    private personNameCache = new Map<number, string>();
-    private roleSelectEl?: HTMLSelectElement;
     private customFieldValues: Record<string, GroupFieldValue>;
+    private fixedMembersEditor?: FixedMembersEditor;
 
     constructor(
         template: GroupTemplate | null,
@@ -304,73 +298,17 @@ export class TemplateEditor {
         // Fixed Members Section
         const fixedMembersSection = document.createElement('div');
         fixedMembersSection.className = 'template-form-section';
-        fixedMembersSection.innerHTML = '<h3>Feste Mitglieder</h3>';
-
-        const fixedMemberForm = document.createElement('div');
-        fixedMemberForm.className = 'fixed-members-inline';
-
-        const personInput = document.createElement('input');
-        personInput.type = 'text';
-        personInput.placeholder = 'Person suchen';
-        personInput.autocomplete = 'off';
-        personInput.readOnly = true;
-        personInput.id = 'fixed-member-search';
-
-        const personSearchRow = document.createElement('div');
-        personSearchRow.className = 'search-input-display';
-
-        const personSearchButton = document.createElement('button');
-        personSearchButton.type = 'button';
-        personSearchButton.className = 'btn btn-secondary';
-        personSearchButton.textContent = 'Suchen';
-        personSearchButton.id = 'fixed-member-open-modal';
-
-        const roleSelect = document.createElement('select');
-        this.roleSelectEl = roleSelect;
-
-        const addMemberButton = document.createElement('button');
-        addMemberButton.type = 'button';
-        addMemberButton.className = 'btn btn-secondary';
-        addMemberButton.textContent = 'Hinzufügen';
-        addMemberButton.addEventListener('click', () => {
-            const personId = parseInt(personInput.dataset.personId || '', 10);
-            const personName = personInput.dataset.personName || '';
-            const roleId = parseInt(roleSelect.value, 10);
-
-            if (Number.isNaN(personId)) {
-                alert('Bitte wählen Sie eine Person über die Suche aus.');
-                return;
-            }
-
-            this.fixedMembers.push({
-                personId,
-                groupTypeRoleId: roleId,
-                name: personName || undefined,
-            });
-
-            personInput.value = '';
-            personInput.dataset.personId = '';
-            personInput.dataset.personName = '';
-            void this.renderFixedMembersList(fixedMembersList);
+        
+        this.fixedMembersEditor = new FixedMembersEditor(fixedMembersSection, {
+            members: this.fixedMembers,
+            groupTypeId: this.groupTypeId,
+            onChange: (members) => {
+                this.fixedMembers = members;
+            },
         });
-
-        personSearchRow.appendChild(personInput);
-        personSearchRow.appendChild(personSearchButton);
-
-        fixedMemberForm.appendChild(personSearchRow);
-        fixedMemberForm.appendChild(roleSelect);
-        fixedMemberForm.appendChild(addMemberButton);
-        fixedMembersSection.appendChild(fixedMemberForm);
-
-        const fixedMembersList = document.createElement('div');
-        fixedMembersList.className = 'fixed-members-list';
-        void this.renderFixedMembersList(fixedMembersList);
-        fixedMembersSection.appendChild(fixedMembersList);
+        void this.fixedMembersEditor.init();
 
         form.appendChild(fixedMembersSection);
-
-        // Load roles for current group type and keep role select in sync
-        void this.loadRolesForGroupType(this.groupTypeId, roleSelect, fixedMembersList);
 
         // Visibility Section
         const visibilitySection = document.createElement('div');
@@ -496,8 +434,15 @@ export class TemplateEditor {
             deleteButton.type = 'button';
             deleteButton.className = 'btn btn-danger';
             deleteButton.textContent = 'Löschen';
-            deleteButton.addEventListener('click', () => {
-                if (confirm('Möchten Sie diese Vorlage wirklich löschen?')) {
+            deleteButton.addEventListener('click', async () => {
+                const confirmed = await getConfirmationDialog().show({
+                    title: 'Vorlage löschen',
+                    message: 'Möchten Sie diese Vorlage wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.',
+                    confirmText: 'Löschen',
+                    cancelText: 'Abbrechen',
+                    isDanger: true
+                });
+                if (confirmed) {
                     this.onDelete!(this.template!.id!);
                 }
             });
@@ -506,6 +451,31 @@ export class TemplateEditor {
 
         form.appendChild(buttons);
         container.appendChild(form);
+
+        // Add validation event listeners
+        const templateNameInput = form.querySelector('input[name="name"]') as HTMLInputElement;
+        if (templateNameInput) {
+            templateNameInput.addEventListener('blur', () => {
+                this.validateTemplateName(templateNameInput);
+            });
+        }
+
+        const campusSelect = form.querySelector('select[name="campusId"]') as HTMLSelectElement;
+        if (campusSelect) {
+            campusSelect.addEventListener('change', () => {
+                this.validateCampus(campusSelect);
+            });
+        }
+
+        const communitiesCheckboxGroup = form.querySelector('.form-group .checkbox-group') as HTMLElement;
+        if (communitiesCheckboxGroup) {
+            const checkboxes = communitiesCheckboxGroup.querySelectorAll('input[type="checkbox"]');
+            checkboxes.forEach((checkbox) => {
+                checkbox.addEventListener('change', () => {
+                    this.validateCommunities(communitiesCheckboxGroup);
+                });
+            });
+        }
 
         // Add event listeners for live preview
         const updatePreview = () => {
@@ -527,7 +497,7 @@ export class TemplateEditor {
             groupTypeSelect.addEventListener('change', (e) => {
                 const value = (e.target as HTMLSelectElement).value;
                 this.groupTypeId = value ? parseInt(value, 10) : undefined;
-                void this.loadRolesForGroupType(this.groupTypeId, roleSelect, fixedMembersList);
+                void this.fixedMembersEditor?.setGroupType(this.groupTypeId);
             });
         }
 
@@ -593,29 +563,6 @@ export class TemplateEditor {
                 }
             });
             childBtn.addEventListener('click', openChildModal);
-        }
-
-        // Fixed member search
-        const fixedMemberInput = form.querySelector('#fixed-member-search') as HTMLInputElement;
-        const fixedMemberBtn = form.querySelector('#fixed-member-open-modal') as HTMLButtonElement;
-        if (fixedMemberInput && fixedMemberBtn) {
-            const openPersonModal = () => {
-                this.openPersonModal('Mitglied auswählen', (person: SearchResult) => {
-                    fixedMemberInput.value = `${person.name} (ID ${person.id})`;
-                    fixedMemberInput.dataset.personId = person.id.toString();
-                    fixedMemberInput.dataset.personName = person.name;
-                    this.personNameCache.set(person.id, person.name);
-                });
-            };
-
-            fixedMemberInput.addEventListener('click', openPersonModal);
-            fixedMemberInput.addEventListener('keydown', (e: KeyboardEvent) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    openPersonModal();
-                }
-            });
-            fixedMemberBtn.addEventListener('click', openPersonModal);
         }
 
         // Runtime fields
@@ -689,6 +636,42 @@ export class TemplateEditor {
 
         group.appendChild(select);
         return group;
+    }
+
+    private validateTemplateName(input: HTMLInputElement): void {
+        const result = FormValidator.validate(input.value, [
+            { type: 'required', message: 'Vorlagenname ist erforderlich' },
+            { type: 'minLength', value: 3, message: 'Vorlagenname muss mindestens 3 Zeichen lang sein' }
+        ]);
+
+        if (result.valid) {
+            ValidationUI.showSuccess(input);
+        } else {
+            ValidationUI.showError(input, result.error!);
+        }
+    }
+
+    private validateCampus(select: HTMLSelectElement): void {
+        const result = FormValidator.validate(select.value, [
+            { type: 'required', message: 'Bitte wählen Sie einen Campus aus' }
+        ]);
+
+        if (result.valid) {
+            ValidationUI.showSuccess(select);
+        } else {
+            ValidationUI.showError(select, result.error!);
+        }
+    }
+
+    private validateCommunities(container: HTMLElement): void {
+        const checkboxes = container.querySelectorAll('input[type="checkbox"]');
+        const checkedCount = Array.from(checkboxes).filter((cb: Element) => (cb as HTMLInputElement).checked).length;
+
+        if (checkedCount === 0) {
+            ValidationUI.showError(container, 'Bitte wählen Sie mindestens eine Community aus');
+        } else {
+            ValidationUI.clearValidation(container);
+        }
     }
 
     private createCheckboxGroup(name: string, label: string, checked: boolean, description?: string): HTMLElement {
@@ -929,17 +912,6 @@ export class TemplateEditor {
         return result;
     }
 
-    private openPersonModal(title: string, onSelect: (person: SearchResult) => void): void {
-        const modal = new SearchModal({
-            title,
-            placeholder: 'Name oder ID eingeben',
-            fetchResults: (query) => SearchService.searchPersons(query),
-            baseUrl: this.baseUrl,
-            onSelect: (person) => onSelect(person),
-        });
-        modal.open();
-    }
-
     private openGroupModal(title: string, onSelect: (group: SearchResult) => void): void {
         const modal = new SearchModal({
             title,
@@ -998,75 +970,6 @@ export class TemplateEditor {
         return `${prefix}[Gruppenname]${suffix}`;
     }
 
-    private async renderFixedMembersList(listEl: HTMLElement): Promise<void> {
-        listEl.innerHTML = '';
-
-        if (this.fixedMembers.length === 0) {
-            const empty = document.createElement('p');
-            empty.className = 'text-muted';
-            empty.textContent = 'Keine festen Mitglieder hinzugefügt.';
-            listEl.appendChild(empty);
-            return;
-        }
-
-        const rows = await Promise.all(
-            this.fixedMembers.map(async (member, index) => {
-                const row = document.createElement('div');
-                row.className = 'fixed-member-row';
-                const roleLabel = this.getRoleLabel(member.groupTypeRoleId);
-                const resolvedName = member.name || (await this.resolvePersonName(member.personId));
-                const personLabel = resolvedName ? `${resolvedName} (ID ${member.personId})` : `Person ${member.personId}`;
-                row.innerHTML = `${personLabel} – ${roleLabel}`;
-
-                const removeBtn = document.createElement('button');
-                removeBtn.type = 'button';
-                removeBtn.className = 'btn btn-link';
-                removeBtn.textContent = 'Entfernen';
-                removeBtn.addEventListener('click', () => {
-                    this.fixedMembers.splice(index, 1);
-                    void this.renderFixedMembersList(listEl);
-                });
-
-                row.appendChild(removeBtn);
-                return row;
-            })
-        );
-
-        rows.forEach((row) => listEl.appendChild(row));
-    }
-
-    private async loadRolesForGroupType(groupTypeId?: number, roleSelect?: HTMLSelectElement, fixedMembersList?: HTMLElement): Promise<void> {
-        this.groupTypeRoles = await RolesService.getRoles(groupTypeId);
-        this.updateRoleSelectOptions(roleSelect ?? this.roleSelectEl);
-        if (fixedMembersList) {
-            void this.renderFixedMembersList(fixedMembersList);
-        }
-    }
-
-    private updateRoleSelectOptions(selectEl?: HTMLSelectElement): void {
-        if (!selectEl) return;
-        const roles = this.groupTypeRoles.length > 0
-            ? this.groupTypeRoles
-            : ROLE_OPTIONS.map((r) => ({ id: r.value, name: r.label, groupTypeId: this.groupTypeId ?? 0 } as unknown as GroupTypeRole));
-        selectEl.innerHTML = '';
-        roles
-            .sort((a, b) => (a.sortKey ?? a.id) - (b.sortKey ?? b.id))
-            .forEach((role) => {
-                const option = document.createElement('option');
-                option.value = role.id.toString();
-                option.textContent = `${role.name} (${role.id})`;
-                selectEl.appendChild(option);
-            });
-    }
-
-    private getRoleLabel(roleId: number): string {
-        const role = this.groupTypeRoles.find((r) => r.id === roleId);
-        if (role) return `${role.name} (${role.id})`;
-        const fallback = ROLE_OPTIONS.find((r) => r.value === roleId);
-        if (fallback) return `${fallback.label} (${fallback.value})`;
-        return roleId.toString();
-    }
-
     private async resolveGroupName(id: number): Promise<string | undefined> {
         if (this.groupNameCache.has(id)) return this.groupNameCache.get(id);
         try {
@@ -1080,23 +983,9 @@ export class TemplateEditor {
         }
     }
 
-    private async resolvePersonName(id: number): Promise<string | undefined> {
-        if (this.personNameCache.has(id)) return this.personNameCache.get(id);
-        try {
-            const results = await SearchService.searchPersons(id.toString());
-            const match = results.find((r) => r.id === id) || results[0];
-            const name = match?.name;
-            if (name) this.personNameCache.set(id, name);
-            return name;
-        } catch (e) {
-            console.warn(`Konnte Personennamen für ID ${id} nicht laden:`, e);
-            return undefined;
-        }
-    }
-
     private handleSave(form: HTMLFormElement): void {
         if (!this.validateForm(form)) {
-            alert('Bitte füllen Sie alle erforderlichen Felder aus.');
+            toast.showError('Bitte füllen Sie alle erforderlichen Felder aus.');
             return;
         }
 
@@ -1168,17 +1057,17 @@ export class TemplateEditor {
         });
 
         if (!name) {
-            alert('Vorlagenname ist erforderlich.');
+            toast.showError('Vorlagenname ist erforderlich.');
             return false;
         }
 
         if (!campusId) {
-            alert('Campus ist erforderlich.');
+            toast.showError('Campus ist erforderlich.');
             return false;
         }
 
         if (!hasAgeGroup) {
-            alert('Mindestens eine Community muss ausgewählt werden.');
+            toast.showError('Mindestens eine Community muss ausgewählt werden.');
             return false;
         }
 

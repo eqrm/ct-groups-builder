@@ -1,5 +1,6 @@
 import { churchtoolsClient } from '@churchtools/churchtools-client';
 import { GroupsBuilderApp } from './components/GroupsBuilderApp';
+import { getToastInstance } from './components/ToastNotification';
 import './styles/groups-builder.css';
 
 // only import reset.css in development mode to keep the production bundle small and to simulate CT environment
@@ -25,6 +26,10 @@ if (import.meta.env.MODE === 'development' && username && password) {
 
 const KEY = import.meta.env.VITE_KEY;
 export { KEY };
+
+// Initialize toast notification system
+const toast = getToastInstance();
+export { toast };
 
 // Initialize the Groups Builder application
 const appContainer = document.querySelector<HTMLDivElement>('#app')!;

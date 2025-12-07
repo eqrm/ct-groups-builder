@@ -14,6 +14,7 @@ import type {
 import { GROUP_STATUS_OPTIONS } from '../config/constants';
 import { SearchService } from '../services/SearchService';
 import { SearchModal } from './SearchModal';
+import { FormValidator, ValidationUI } from '../utils/FormValidator';
 
 export class Step1Form {
     private formData: FormData;
@@ -245,6 +246,62 @@ export class Step1Form {
             return true;
         }
         return this.template.runtimeFields.includes(field);
+    }
+
+    private validateGroupName(input: HTMLInputElement): void {
+        if (!this.isRuntime('groupName')) return;
+        
+        const result = FormValidator.validate(input.value, [
+            { type: 'required', message: 'Gruppenname ist erforderlich' },
+            { type: 'minLength', value: 3, message: 'Gruppenname muss mindestens 3 Zeichen lang sein' }
+        ]);
+
+        if (result.valid) {
+            ValidationUI.showSuccess(input);
+        } else {
+            ValidationUI.showError(input, result.error!);
+        }
+    }
+
+    private validateCampus(select: HTMLSelectElement): void {
+        if (!this.isRuntime('campusId')) return;
+
+        const result = FormValidator.validate(select.value, [
+            { type: 'required', message: 'Bitte wählen Sie einen Standort aus' }
+        ]);
+
+        if (result.valid) {
+            ValidationUI.showSuccess(select);
+        } else {
+            ValidationUI.showError(select, result.error!);
+        }
+    }
+
+    private validateCommunities(): void {
+        if (!this.isRuntime('communityIds')) return;
+
+        const container = this.container?.querySelector('#communities-group') as HTMLElement;
+        if (!container) return;
+
+        if (this.formData.communityIds.length === 0) {
+            ValidationUI.showError(container, 'Bitte wählen Sie mindestens eine Community aus');
+        } else {
+            ValidationUI.clearValidation(container);
+        }
+    }
+
+    private validateLeader(input: HTMLInputElement): void {
+        if (!this.isRuntime('leaderId')) return;
+
+        const result = FormValidator.validate(this.formData.leaderId?.toString() || '', [
+            { type: 'required', message: 'Bitte wählen Sie einen Leiter aus' }
+        ]);
+
+        if (result.valid) {
+            ValidationUI.showSuccess(input);
+        } else {
+            ValidationUI.showError(input, result.error!);
+        }
     }
 
     private isFormValid(): boolean {
@@ -516,11 +573,15 @@ export class Step1Form {
             }
             this.updateSubmitButton();
         });
+        groupNameInput?.addEventListener('blur', () => {
+            this.validateGroupName(groupNameInput);
+        });
 
         const campusSelect = this.container.querySelector('#campus-select') as HTMLSelectElement;
         campusSelect?.addEventListener('change', (e) => {
             const value = (e.target as HTMLSelectElement).value;
             this.formData.campusId = value ? parseInt(value) : null;
+            this.validateCampus(campusSelect);
             this.updateSubmitButton();
         });
 
@@ -531,6 +592,7 @@ export class Step1Form {
             checkbox.addEventListener('change', (e: Event) => {
                 const input = e.target as HTMLInputElement;
                 this.handleCommunityChange(parseInt(input.value), input.checked);
+                this.validateCommunities();
             });
         });
 
@@ -541,6 +603,7 @@ export class Step1Form {
                 this.openPersonModal('Leiter auswählen', (id, display) => {
                     this.formData.leaderId = id;
                     leaderInput.value = display;
+                    this.validateLeader(leaderInput);
                     this.updateSubmitButton();
                 });
             };

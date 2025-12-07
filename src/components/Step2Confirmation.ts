@@ -4,6 +4,7 @@
 
 import type { GroupTemplate } from '../models/types';
 import { GROUP_CONFIG } from '../config/constants';
+import { toast } from '../main';
 
 export class Step2Confirmation {
     private groupId: number;
@@ -138,7 +139,7 @@ export class Step2Confirmation {
                 this.onSaveAsTemplate(template);
                 dialog.remove();
             } else {
-                alert('Bitte geben Sie einen Vorlagennamen ein.');
+                toast.showError('Bitte geben Sie einen Vorlagennamen ein.');
             }
         });
 

@@ -59,7 +59,12 @@ export class GroupsService {
         payload: GroupMemberPayload
     ): Promise<void> {
         try {
-            await churchtoolsClient.put(`/groups/${groupId}/members/${personId}`, payload);
+            // ChurchTools API expects POST to add members with personId in payload
+            await churchtoolsClient.post(`/groups/${groupId}/members`, {
+                personId: personId,
+                groupTypeRoleId: payload.groupTypeRoleId,
+                comment: null,
+            });
         } catch (error) {
             console.error('Error adding group member:', error);
             throw new Error(`Failed to add member with ID ${personId} to group.`);

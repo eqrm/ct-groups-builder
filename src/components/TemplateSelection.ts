@@ -3,6 +3,8 @@
  */
 
 import type { GroupTemplate, Campus, AgeGroup } from '../models/types';
+import { getConfirmationDialog } from './ConfirmationDialog';
+import { toast } from '../main';
 
 export class TemplateSelection {
     private templates: GroupTemplate[];
@@ -175,9 +177,17 @@ export class TemplateSelection {
             const deleteButton = document.createElement('button');
             deleteButton.className = 'btn btn-danger';
             deleteButton.textContent = 'Löschen';
-            deleteButton.addEventListener('click', () => {
-                if (confirm('Möchten Sie diese Vorlage wirklich löschen?')) {
+            deleteButton.addEventListener('click', async () => {
+                const confirmed = await getConfirmationDialog().show({
+                    title: 'Vorlage löschen',
+                    message: `Möchten Sie die Vorlage "${template.name}" wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.`,
+                    confirmText: 'Löschen',
+                    cancelText: 'Abbrechen',
+                    isDanger: true
+                });
+                if (confirmed) {
                     this.onDeleteTemplate!(template.id!);
+                    toast.showSuccess('Vorlage erfolgreich gelöscht');
                 }
             });
             buttons.appendChild(deleteButton);
