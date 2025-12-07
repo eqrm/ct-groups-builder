@@ -169,7 +169,7 @@
   - Implement role selection dropdown
   - Create dedicated CSS styles for `.fixed-members-section`
 
-- [ ] **Task 2.4.2** - Extract NamingSchemeEditor from TemplateEditor
+- [x] **Task 2.4.2** - Extract NamingSchemeEditor from TemplateEditor
   - Create new file `src/components/NamingSchemeEditor.ts`
   - Move naming scheme logic (lines ~400-550) to new component
   - Create interface `NamingSchemeEditorProps { scheme: string, onChange: (scheme: string) => void, preview: string }`

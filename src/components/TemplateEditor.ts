@@ -19,6 +19,7 @@ import { toast } from '../main';
 import { getConfirmationDialog } from './ConfirmationDialog';
 import { FormValidator, ValidationUI } from '../utils/FormValidator';
 import { FixedMembersEditor } from './FixedMembersEditor';
+import { NamingSchemeEditor, type NamingScheme } from './NamingSchemeEditor';
 
 const EXCLUDED_GROUP_FIELD_KEYS = new Set([
     'name',
@@ -56,7 +57,8 @@ export class TemplateEditor {
     private groupNameCache = new Map<number, string>();
     private customFieldValues: Record<string, GroupFieldValue>;
     private fixedMembersEditor?: FixedMembersEditor;
-
+    private namingSchemeEditor?: NamingSchemeEditor;
+    private namingScheme: NamingScheme;
     constructor(
         template: GroupTemplate | null,
         campuses: Campus[],
@@ -94,7 +96,11 @@ export class TemplateEditor {
                 'groupStatusId',
               ];
         this.baseUrl = baseUrl;
-                this.customFieldValues = { ...(template?.groupFields || {}) };
+        this.customFieldValues = { ...(template?.groupFields || {}) };
+        this.namingScheme = {
+            prefix: template?.namingScheme.prefix || '',
+            suffix: template?.namingScheme.suffix || '',
+        };
     }
 
     render(): HTMLElement {
@@ -134,29 +140,14 @@ export class TemplateEditor {
         // Naming Scheme Section
         const namingSection = document.createElement('div');
         namingSection.className = 'template-form-section';
-        namingSection.innerHTML = '<h3>Namensschema</h3>';
-
-        namingSection.appendChild(this.createFormGroup(
-            'Präfix (z.B. "YG-")',
-            'prefix',
-            'text',
-            this.template?.namingScheme.prefix || '',
-            false
-        ));
-
-        namingSection.appendChild(this.createFormGroup(
-            'Suffix (z.B. "-2025")',
-            'suffix',
-            'text',
-            this.template?.namingScheme.suffix || '',
-            false
-        ));
-
-        // Preview
-        const preview = document.createElement('div');
-        preview.className = 'template-preview';
-        preview.innerHTML = `<strong>Vorschau:</strong> <span id="naming-preview">${this.getNamingPreview()}</span>`;
-        namingSection.appendChild(preview);
+        
+        this.namingSchemeEditor = new NamingSchemeEditor(namingSection, {
+            scheme: this.namingScheme,
+            onChange: (scheme) => {
+                this.namingScheme = scheme;
+            },
+        });
+        this.namingSchemeEditor.init();
 
         form.appendChild(namingSection);
 
@@ -476,20 +467,6 @@ export class TemplateEditor {
                 });
             });
         }
-
-        // Add event listeners for live preview
-        const updatePreview = () => {
-            const previewEl = form.querySelector('#naming-preview');
-            if (previewEl) {
-                previewEl.textContent = this.getNamingPreview(form);
-            }
-        };
-
-        form.querySelectorAll('input[name="prefix"], input[name="suffix"]').forEach((input) => {
-            input.addEventListener('input', updatePreview);
-        });
-
-        updatePreview();
 
         // React to group type changes to refresh roles
         const groupTypeSelect = form.querySelector('select[name="groupTypeId"]') as HTMLSelectElement | null;
@@ -960,16 +937,6 @@ export class TemplateEditor {
         rows.forEach((row) => listEl.appendChild(row));
     }
 
-    private getNamingPreview(form?: HTMLFormElement): string {
-        const prefixInput = form?.querySelector('input[name="prefix"]') as HTMLInputElement | null;
-        const suffixInput = form?.querySelector('input[name="suffix"]') as HTMLInputElement | null;
-
-        const prefix = prefixInput?.value ?? this.template?.namingScheme.prefix ?? '';
-        const suffix = suffixInput?.value ?? this.template?.namingScheme.suffix ?? '';
-
-        return `${prefix}[Gruppenname]${suffix}`;
-    }
-
     private async resolveGroupName(id: number): Promise<string | undefined> {
         if (this.groupNameCache.has(id)) return this.groupNameCache.get(id);
         try {
@@ -1016,8 +983,8 @@ export class TemplateEditor {
             name: formData.get('name') as string,
             description: (formData.get('description') as string) || undefined,
             namingScheme: {
-                prefix: (formData.get('prefix') as string) || undefined,
-                suffix: (formData.get('suffix') as string) || undefined,
+                prefix: this.namingScheme.prefix || undefined,
+                suffix: this.namingScheme.suffix || undefined,
             },
             parentGroupId: this.parentGroupId,
             childGroupIds: [...this.childGroupIds],

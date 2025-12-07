@@ -1258,6 +1258,40 @@
     padding: var(--space-xs) var(--space-sm);
 }
 
+/* Naming Scheme Editor */
+.naming-scheme-editor {
+    width: 100%;
+}
+
+.naming-variables-info {
+    margin: var(--space-md) 0;
+    padding: var(--space-md);
+    background: var(--color-bg-secondary);
+    border-radius: var(--radius-md);
+    border-left: 3px solid var(--color-info);
+}
+
+.naming-variables-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.naming-variables-list li {
+    padding: var(--space-xs) 0;
+    font-size: var(--font-size-sm);
+    color: var(--color-text-secondary);
+}
+
+.naming-variables-list code {
+    background: var(--color-bg-primary);
+    padding: 0.125rem var(--space-xs);
+    border-radius: var(--radius-sm);
+    font-family: 'Courier New', Courier, monospace;
+    color: var(--color-primary);
+    font-weight: var(--font-weight-medium);
+}
+
 /* Template Save Dialog */
 .template-save-dialog-overlay {
     position: fixed;

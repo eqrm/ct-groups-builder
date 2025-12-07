@@ -14,8 +14,8 @@ This workflow provides a systematic approach to executing development tasks gene
 ### One Task at a Time
 
 - **Execute one sub-task at a time** - Do not start the next sub-task until the current one is complete
-- **Seek approval** - Ask for user permission before starting each new sub-task
-- **Wait for confirmation** - User must respond "yes", "y", or equivalent before proceeding
+- **Work autonomously** - Automatically proceed to the next logical task based on dependencies
+- **Continuous execution** - Work through tasks until user interrupts or all tasks complete
 
 ### Progress Tracking
 
@@ -30,7 +30,7 @@ This workflow provides a systematic approach to executing development tasks gene
 1. Identify the next available task (not blocked by dependencies)
 2. Review task requirements and acceptance criteria
 3. Confirm prerequisites are met
-4. Ask user for permission to proceed
+4. Automatically begin implementation (no confirmation needed)
 
 ### Step 2: Implementation
 
@@ -81,7 +81,7 @@ git commit -m "feat: add payment validation logic" \
 
 1. Mark **parent task** as completed `[x]`
 2. Update relevant files list
-3. Ask user permission for next task
+3. Automatically proceed to next available task
 
 ## Task List Management
 
