@@ -177,7 +177,7 @@
   - Add helper text explaining available variables ({{campus}}, {{ageGroup}}, etc.)
   - Create dedicated CSS styles for `.naming-scheme-section`
 
-- [ ] **Task 2.4.3** - Extract RuntimeFieldsSelector from TemplateEditor
+- [x] **Task 2.4.3** - Extract RuntimeFieldsSelector from TemplateEditor
   - Create new file `src/components/RuntimeFieldsSelector.ts`
   - Move runtime fields checkbox rendering to new component
   - Create interface `RuntimeFieldsSelectorProps { selectedFields: string[], onChange: (fields: string[]) => void }`

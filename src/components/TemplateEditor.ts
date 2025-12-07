@@ -20,6 +20,7 @@ import { getConfirmationDialog } from './ConfirmationDialog';
 import { FormValidator, ValidationUI } from '../utils/FormValidator';
 import { FixedMembersEditor } from './FixedMembersEditor';
 import { NamingSchemeEditor, type NamingScheme } from './NamingSchemeEditor';
+import { RuntimeFieldsSelector } from './RuntimeFieldsSelector';
 
 const EXCLUDED_GROUP_FIELD_KEYS = new Set([
     'name',
@@ -59,6 +60,7 @@ export class TemplateEditor {
     private fixedMembersEditor?: FixedMembersEditor;
     private namingSchemeEditor?: NamingSchemeEditor;
     private namingScheme: NamingScheme;
+    private runtimeFieldsSelector?: RuntimeFieldsSelector;
     constructor(
         template: GroupTemplate | null,
         campuses: Campus[],
@@ -374,31 +376,14 @@ export class TemplateEditor {
         // Runtime fields section
         const runtimeSection = document.createElement('div');
         runtimeSection.className = 'template-form-section';
-        runtimeSection.innerHTML = '<h3>Felder bei Erstellung abfragen</h3>';
-
-        const runtimeOptions: { field: RuntimeField; label: string }[] = [
-            { field: 'groupName', label: 'Gruppenname' },
-            { field: 'campusId', label: 'Campus' },
-            { field: 'communityIds', label: 'Communities' },
-            { field: 'leaderId', label: 'Leiter' },
-            { field: 'hubLeaderId', label: 'Hub-Leiter' },
-            { field: 'targetGroupId', label: 'Zielgruppe' },
-            { field: 'weekday', label: 'Wochentag' },
-            { field: 'meetingTime', label: 'Uhrzeit' },
-            { field: 'groupStatusId', label: 'Status' },
-        ];
-
-        runtimeOptions.forEach((opt) => {
-            const checkbox = document.createElement('div');
-            checkbox.className = 'form-group checkbox';
-            checkbox.innerHTML = `
-                <label class="checkbox-label">
-                    <input type="checkbox" name="runtime_${opt.field}" ${this.runtimeFields.includes(opt.field) ? 'checked' : ''} />
-                    ${opt.label}
-                </label>
-            `;
-            runtimeSection.appendChild(checkbox);
+        
+        this.runtimeFieldsSelector = new RuntimeFieldsSelector(runtimeSection, {
+            selectedFields: this.runtimeFields,
+            onChange: (fields) => {
+                this.runtimeFields = fields;
+            },
         });
+        this.runtimeFieldsSelector.init();
 
         form.appendChild(runtimeSection);
 
@@ -541,20 +526,6 @@ export class TemplateEditor {
             });
             childBtn.addEventListener('click', openChildModal);
         }
-
-        // Runtime fields
-        form.querySelectorAll('input[name^="runtime_"]').forEach((checkbox) => {
-            checkbox.addEventListener('change', () => {
-                const field = (checkbox as HTMLInputElement).name.replace('runtime_', '') as RuntimeField;
-                if ((checkbox as HTMLInputElement).checked) {
-                    if (!this.runtimeFields.includes(field)) {
-                        this.runtimeFields.push(field);
-                    }
-                } else {
-                    this.runtimeFields = this.runtimeFields.filter((f) => f !== field);
-                }
-            });
-        });
 
         return container;
     }
@@ -970,14 +941,6 @@ export class TemplateEditor {
             }
         });
 
-        const runtimeFields: RuntimeField[] = [];
-        form.querySelectorAll('input[name^="runtime_"]').forEach((input) => {
-            const cb = input as HTMLInputElement;
-            if (cb.checked) {
-                runtimeFields.push(cb.name.replace('runtime_', '') as RuntimeField);
-            }
-        });
-
         const template: GroupTemplate = {
             id: this.template?.id,
             name: formData.get('name') as string,
@@ -997,7 +960,7 @@ export class TemplateEditor {
             meetingTime: (formData.get('meetingTime') as string) || null,
             groupStatusId: groupStatusRaw ? parseInt(groupStatusRaw, 10) : GROUP_CONFIG.GROUP_STATUS_ID,
             fixedMembers: this.fixedMembers,
-            runtimeFields,
+            runtimeFields: this.runtimeFields,
             settings: {
                 allowChildRegistration: (form.querySelector('input[name="allowChildRegistration"]') as HTMLInputElement)?.checked || false,
                 allowOtherRegistration: (form.querySelector('input[name="allowOtherRegistration"]') as HTMLInputElement)?.checked || false,
