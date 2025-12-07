@@ -185,7 +185,7 @@
   - Add "Select All" / "Deselect All" buttons per category
   - Create dedicated CSS styles for `.runtime-fields-section`
 
-- [ ] **Task 2.4.4** - Update TemplateEditor to use extracted components
+- [x] **Task 2.4.4** - Update TemplateEditor to use extracted components
   - Import and instantiate FixedMembersEditor in TemplateEditor
   - Import and instantiate NamingSchemeEditor in TemplateEditor
   - Import and instantiate RuntimeFieldsSelector in TemplateEditor
