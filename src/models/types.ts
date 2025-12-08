@@ -23,6 +23,9 @@ export interface Person {
     avatar?: string;
 }
 
+/**
+ * All possible runtime fields that can be configured in templates
+ */
 export type RuntimeField =
     | 'groupName'
     | 'campusId'
@@ -33,7 +36,9 @@ export type RuntimeField =
     | 'weekday'
     | 'meetingTime'
     | 'meetingRhythmId'
-    | 'groupStatusId';
+    | 'groupStatusId'
+    | 'parentGroupIds'
+    | 'fixedMembers';
 
 export interface TargetGroup {
     id: number;
@@ -113,6 +118,7 @@ export interface GroupDbField {
         internCode: string;
         name: string;
     };
+    length?: number | null;
     isNullable?: boolean;
     isNotConfigurable?: boolean;
     hideInFrontend?: boolean;
@@ -135,6 +141,15 @@ export interface Group {
     visibility: string;
 }
 
+/**
+ * Fixed member with role assignment
+ */
+export interface FixedMember {
+    personId: number;
+    groupTypeRoleId: number;
+    name?: string;  // optional human-readable name for display
+}
+
 export interface GroupTemplate {
     id?: string;  // generated when saved to KV store
     valueId?: number;  // numeric KV ID for update/delete
@@ -150,14 +165,19 @@ export interface GroupTemplate {
         suffix?: string;     // e.g., "-2025"
     };
 
+    // Variable naming template (e.g., "YG-{first.name.role.9}")
+    nameTemplate?: string;
+
     // Group structure - parent/child relationships
-    parentGroupId?: number;
+    parentGroupId?: number;  // Legacy single parent (for backward compatibility)
+    parentGroupIds?: number[];  // Multi-parent support
     childGroupIds: number[];  // IDs of Flow groups to add as children (e.g., [674, 677, 680, 683, 686])
 
     // Group settings
     visibility: 'public' | 'intern' | 'restricted' | 'hidden';
     campusId: number;
     ageGroupIds: number[];
+    communityIds?: number[];  // Optional communities
 
     // Group options
     targetGroupId?: number | null;
@@ -166,11 +186,7 @@ export interface GroupTemplate {
     meetingRhythmId?: number | null;
 
     // Fixed members to add with specific roles
-    fixedMembers: Array<{
-        personId: number;
-        groupTypeRoleId: number;  // 9: leader, 73: hub-leader, 47: reporting
-        name?: string;  // optional human-readable name for display
-    }>;
+    fixedMembers: FixedMember[];
 
     // Registration & signup settings
     settings: {
@@ -192,6 +208,66 @@ export interface GroupTemplate {
 
     // Which fields should be entered at runtime instead of being fixed in the template
     runtimeFields?: RuntimeField[];
+
+    // Which runtime fields are required (must be provided at creation time)
+    requiredRuntimeFields?: RuntimeField[];
+}
+
+/**
+ * Group creation request for approval workflow
+ */
+export interface GroupRequest {
+    id: string;  // UUID generated at creation
+    valueId?: number;  // numeric KV ID for update/delete
+    templateId: string;  // Reference to the template used
+    groupTypeId: number;  // Group type for permission checking
+    status: 'pending' | 'approved' | 'rejected';
+    requesterId: number;  // Person ID who submitted the request
+    requesterName?: string;  // Cached requester name for display
+    processedBy?: number;  // Person ID who approved/rejected
+    processedAt?: string;  // ISO timestamp when processed
+    createdAt: string;  // ISO timestamp when created
+    createdGroupId?: number;  // Group ID if approved and created
+
+    // Form data submitted by requester
+    formData: {
+        groupName: string;
+        campusId?: number | null;
+        communityIds?: number[];
+        leaderId?: number | null;
+        hubLeaderId?: number | null;
+        targetGroupId?: number | null;
+        weekday?: number | null;
+        meetingTime?: string;
+        meetingRhythmId?: number | null;
+        groupStatusId?: number | null;
+        groupFields?: Record<string, GroupFieldValue>;
+        parentGroupIds?: number[];  // Override from template if provided
+        fixedMembers?: FixedMember[];
+    };
+
+    // Template data snapshot (cached at request time)
+    templateSnapshot: GroupTemplate;
+}
+
+/**
+ * Application settings stored in KV store
+ */
+export interface AppSettings {
+    approvalWorkflowEnabled: boolean;
+    version: string;  // Schema version for future migrations
+}
+
+/**
+ * Result of bulk approve/reject operations
+ */
+export interface BulkOperationResult {
+    succeeded: number;
+    failed: number;
+    errors: Array<{
+        requestId: string;
+        error: string;
+    }>;
 }
 
 export interface FormData {
