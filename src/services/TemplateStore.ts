@@ -1,5 +1,8 @@
 /**
  * Template Store Service - Handles persistent storage of group templates in ChurchTools KV store
+ * 
+ * Templates are now stored in per-group-type categories for permission isolation.
+ * Category naming: "templates-{groupTypeName}" (e.g., "templates-eGroup")
  */
 
 import type { GroupTemplate } from '../models/types';
@@ -13,6 +16,8 @@ import {
     deleteCustomDataValue,
 } from '../utils/kv-store';
 import type { CustomModuleDataCategory } from '../utils/ct-types';
+import { CategoryManager } from './CategoryManager';
+import { churchtoolsClient } from '@churchtools/churchtools-client';
 
 const CATEGORY_KEY = 'templates';
 const CATEGORY_NAME = 'Group Templates';

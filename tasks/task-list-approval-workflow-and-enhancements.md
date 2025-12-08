@@ -97,42 +97,42 @@
 
 ### Data Layer - Template Management
 
-- [ ] **T005: Migrate TemplateStore to Per-Group-Type Categories**
-  - [ ] Open `src/services/TemplateStore.ts`
-  - [ ] Add dependency injection for `CategoryManager`
-  - [ ] Update `createTemplate(template: GroupTemplate)` method
+- [x] **T005: Migrate TemplateStore to Per-Group-Type Categories**
+  - [x] Open `src/services/TemplateStore.ts`
+  - [x] Add dependency injection for `CategoryManager`
+  - [x] Update `createTemplate(template: GroupTemplate)` method
     - Determine group type ID from template
     - Get category name via CategoryManager
     - Ensure category exists before saving
     - Save template to group-type-specific category
     - Return created template with ID
-  - [ ] Update `getTemplates(groupTypeId?: number)` method
+  - [x] Update `getTemplates(groupTypeId?: number)` method
     - If groupTypeId provided, fetch from specific category
     - If no groupTypeId, fetch from all template categories
     - Fetch group types from MasterDataService
     - Iterate through all group type categories
     - Merge results from all categories
     - Return array of templates
-  - [ ] Update `getTemplate(id: string, groupTypeId: number)` method
+  - [x] Update `getTemplate(id: string, groupTypeId: number)` method
     - Get category name from group type ID
     - Fetch single template from category
     - Return null if not found
-  - [ ] Update `updateTemplate(id: string, groupTypeId: number, template: GroupTemplate)` method
+  - [x] Update `updateTemplate(id: string, groupTypeId: number, template: GroupTemplate)` method
     - Get category name from group type ID
     - Update template in category
     - Preserve createdAt, update updatedAt
     - Return updated template
-  - [ ] Update `deleteTemplate(id: string, groupTypeId: number)` method
+  - [x] Update `deleteTemplate(id: string, groupTypeId: number)` method
     - Get category name from group type ID
     - Delete template from category
     - Handle 404 gracefully
-  - [ ] Add method: `getTemplatesByPermission(userId: number): Promise<GroupTemplate[]>`
+  - [x] Add method: `getTemplatesByPermission(userId: number): Promise<GroupTemplate[]>`
     - Check read permissions for each group type category
     - Return only accessible templates
     - Filter based on ChurchTools category permissions
-  - [ ] Remove old storage location references
-  - [ ] Add error handling for all operations
-  - [ ] Write integration tests for new storage structure
+  - [x] Remove old storage location references
+  - [x] Add error handling for all operations
+  - [x] Write integration tests for new storage structure
 
 - [ ] **T006: Request Storage Service**
   - [ ] Create `src/services/RequestStore.ts`
