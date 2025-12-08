@@ -134,40 +134,40 @@
   - [x] Add error handling for all operations
   - [x] Write integration tests for new storage structure
 
-- [ ] **T006: Request Storage Service**
-  - [ ] Create `src/services/RequestStore.ts`
-  - [ ] Implement `createRequest(request: Omit<GroupRequest, 'id' | 'createdAt'>): Promise<GroupRequest>`
+- [x] **T006: Request Storage Service**
+  - [x] Create `src/services/RequestStore.ts`
+  - [x] Implement `createRequest(request: Omit<GroupRequest, 'id' | 'createdAt'>): Promise<GroupRequest>`
     - Generate UUID for request
     - Add current timestamp
     - Get request category name from template's group type
     - Save to `{groupTypeId}-{groupTypeName}-Requests` category
     - Return created request with ID
-  - [ ] Implement `getRequests(groupTypeId?: number, status?: string): Promise<GroupRequest[]>`
+  - [x] Implement `getRequests(groupTypeId?: number, status?: string): Promise<GroupRequest[]>`
     - If groupTypeId provided, fetch from specific request category
     - If no groupTypeId, fetch from all request categories
     - Filter by status if provided
     - Sort by createdAt descending (newest first)
     - Return array of requests
-  - [ ] Implement `getRequest(id: string, groupTypeId: number): Promise<GroupRequest | null>`
+  - [x] Implement `getRequest(id: string, groupTypeId: number): Promise<GroupRequest | null>`
     - Get request category name
     - Fetch single request
     - Return null if not found
-  - [ ] Implement `updateRequestStatus(id: string, groupTypeId: number, status: 'approved' | 'rejected', processedBy: number, createdGroupId?: number): Promise<void>`
+  - [x] Implement `updateRequestStatus(id: string, groupTypeId: number, status: 'approved' | 'rejected', processedBy: number, createdGroupId?: number): Promise<void>`
     - Fetch existing request
     - Update status field
     - Add processedAt timestamp
     - Add processedBy person ID
     - Add createdGroupId if provided
     - Save updated request
-  - [ ] Implement `getRequestsByRequester(requesterId: number): Promise<GroupRequest[]>`
+  - [x] Implement `getRequestsByRequester(requesterId: number): Promise<GroupRequest[]>`
     - Fetch all requests across all categories
     - Filter by requesterId
     - Return user's request history
-  - [ ] Add permission checks for request operations
+  - [x] Add permission checks for request operations
     - Check write permission for request creation
     - Check read permission for viewing requests
     - Check **delete permission** for approval/rejection (only users with delete permission on request category can approve/reject)
-  - [ ] Write unit tests for request CRUD operations
+  - [x] Write unit tests for request CRUD operations
 
 ---
 
