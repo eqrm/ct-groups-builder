@@ -204,18 +204,18 @@
   - [x] Write unit tests for variable parsing
   - [x] Write integration tests for variable resolution
 
-- [ ] **T008: Name Preview Component**
-  - [ ] Create `src/components/NamePreview.ts`
-  - [ ] Implement render method
+- [x] **T008: Name Preview Component**
+  - [x] Create `src/components/NamePreview.ts`
+  - [x] Implement render method
     - Display resolved name if variables can be resolved
     - Show loading state while resolving
     - Show error message if resolution fails
     - Show unresolved template if members not yet selected
-  - [ ] Add to template editor below name template input
-  - [ ] Update preview on nameTemplate or fixedMembers change
-  - [ ] Debounce updates (300ms) to avoid excessive re-renders
-  - [ ] Style preview with distinct background color
-  - [ ] Add explanatory text: "Preview (resolved name)"
+  - [x] Add to template editor below name template input
+  - [x] Update preview on nameTemplate or fixedMembers change
+  - [x] Debounce updates (300ms) to avoid excessive re-renders
+  - [x] Style preview with distinct background color
+  - [x] Add explanatory text: "Preview (resolved name)"
 
 ---
 
