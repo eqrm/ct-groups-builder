@@ -15,6 +15,7 @@ import { GROUP_STATUS_OPTIONS } from '../config/constants';
 import { SearchService } from '../services/SearchService';
 import { SearchModal } from './SearchModal';
 import { FormValidator, ValidationUI } from '../utils/FormValidator';
+import { DraftStore } from '../services/DraftStore';
 
 export class Step1Form {
     private formData: FormData;
@@ -26,6 +27,11 @@ export class Step1Form {
     private baseUrl?: string;
     private groupDbFields: GroupDbField[];
     private customFieldValues: Record<string, GroupFieldValue>;
+    private draftStore: DraftStore;
+    private draftKey: string;
+    private autosaveTimer: number | null = null;
+    private hasUnsavedChanges: boolean = false;
+    private initialFormData: FormData;
 
     constructor(
         formData: FormData,
@@ -45,6 +51,14 @@ export class Step1Form {
         this.groupDbFields = groupDbFields;
         this.customFieldValues = { ...(formData.groupFields || template?.groupFields || {}) };
         this.formData.groupFields = this.customFieldValues;
+        
+        // Initialize draft functionality
+        this.draftStore = new DraftStore();
+        this.draftKey = 'group-creation-draft';
+        this.initialFormData = { ...this.formData };
+        
+        // Check for existing draft
+        this.checkForDraft();
     }
 
     private getVisibleGroupFields(): GroupDbField[] {
@@ -101,7 +115,10 @@ export class Step1Form {
             const input = document.createElement('input');
             input.type = 'checkbox';
             input.checked = Boolean(currentValue);
-            input.addEventListener('change', () => this.setCustomFieldValue(field.key, input.checked));
+            input.addEventListener('change', () => {
+                this.setCustomFieldValue(field.key, input.checked);
+                this.scheduleAutosave();
+            });
             label.appendChild(input);
             label.appendChild(document.createTextNode('Aktiv'));
             wrapper.appendChild(label);
@@ -148,6 +165,7 @@ export class Step1Form {
                 } else {
                     this.setCustomFieldValue(field.key, this.parseValue(value));
                 }
+                this.scheduleAutosave();
             });
 
             return select;
@@ -194,6 +212,7 @@ export class Step1Form {
             select.addEventListener('change', () => {
                 const selectedValues = Array.from(select.selectedOptions).map((o) => this.parseValue(o.value));
                 this.setCustomFieldValue(field.key, selectedValues.length > 0 ? selectedValues : undefined);
+                this.scheduleAutosave();
             });
 
             return select;
@@ -206,6 +225,7 @@ export class Step1Form {
             input.addEventListener('input', () => {
                 const value = input.value;
                 this.setCustomFieldValue(field.key, value === '' ? undefined : Number(value));
+                this.scheduleAutosave();
             });
             return input;
         }
@@ -217,6 +237,7 @@ export class Step1Form {
             input.addEventListener('input', () => {
                 const value = input.value;
                 this.setCustomFieldValue(field.key, value === '' ? undefined : value);
+                this.scheduleAutosave();
             });
             return input;
         }
@@ -227,6 +248,7 @@ export class Step1Form {
             textarea.addEventListener('input', () => {
                 const value = textarea.value;
                 this.setCustomFieldValue(field.key, value === '' ? undefined : value);
+                this.scheduleAutosave();
             });
             return textarea;
         }
@@ -237,6 +259,7 @@ export class Step1Form {
         input.addEventListener('input', () => {
             const value = input.value;
             this.setCustomFieldValue(field.key, value === '' ? undefined : value);
+            this.scheduleAutosave();
         });
         return input;
     }
@@ -317,8 +340,17 @@ export class Step1Form {
     private handleSubmit(e: Event): void {
         e.preventDefault();
         if (this.isFormValid()) {
+            this.clearDraft();
+            this.cleanup();
             this.onSubmit(this.formData);
         }
+    }
+
+    /**
+     * Cleanup event listeners
+     */
+    private cleanup(): void {
+        window.removeEventListener('beforeunload', this.handleBeforeUnload.bind(this));
     }
 
     private handleCommunityChange(ageGroupId: number, checked: boolean): void {
@@ -362,6 +394,97 @@ export class Step1Form {
         return `${prefix}${this.formData.groupName || '[Name]'}${suffix}`;
     }
 
+    /**
+     * Check for existing draft and offer to resume
+     */
+    private checkForDraft(): void {
+        const draft = this.draftStore.loadDraft<FormData>(this.draftKey);
+        if (draft) {
+            const timestamp = this.draftStore.getFormattedTimestamp(draft.timestamp);
+            if (confirm(`Ein Entwurf wurde gefunden (${timestamp}). Möchten Sie diesen wiederherstellen?`)) {
+                this.formData = { ...draft.data };
+                this.customFieldValues = { ...(draft.data.groupFields || {}) };
+                this.initialFormData = { ...draft.data };
+            } else {
+                this.draftStore.deleteDraft(this.draftKey);
+            }
+        }
+    }
+
+    /**
+     * Save current form data to draft (debounced)
+     */
+    private scheduleAutosave(): void {
+        if (this.autosaveTimer !== null) {
+            clearTimeout(this.autosaveTimer);
+        }
+
+        this.autosaveTimer = window.setTimeout(() => {
+            this.saveDraft();
+        }, 2000);
+
+        this.hasUnsavedChanges = true;
+    }
+
+    /**
+     * Save draft to localStorage
+     */
+    private saveDraft(): void {
+        this.draftStore.saveDraft(this.draftKey, this.formData);
+        this.updateDraftIndicator();
+    }
+
+    /**
+     * Clear draft after successful submission
+     */
+    private clearDraft(): void {
+        this.draftStore.deleteDraft(this.draftKey);
+        this.hasUnsavedChanges = false;
+        this.updateDraftIndicator();
+    }
+
+    /**
+     * Update draft saved indicator in UI
+     */
+    private updateDraftIndicator(): void {
+        if (!this.container) return;
+
+        const indicator = this.container.querySelector('#draft-indicator');
+        if (indicator) {
+            const draft = this.draftStore.loadDraft<FormData>(this.draftKey);
+            if (draft) {
+                const timestamp = this.draftStore.getFormattedTimestamp(draft.timestamp);
+                indicator.textContent = `Entwurf gespeichert: ${timestamp}`;
+                indicator.classList.add('visible');
+            } else {
+                indicator.textContent = '';
+                indicator.classList.remove('visible');
+            }
+        }
+    }
+
+    /**
+     * Discard draft and reset to initial state
+     */
+    private discardDraft(): void {
+        if (confirm('Möchten Sie den Entwurf wirklich verwerfen?')) {
+            this.draftStore.deleteDraft(this.draftKey);
+            this.formData = { ...this.initialFormData };
+            this.hasUnsavedChanges = false;
+            window.location.reload();
+        }
+    }
+
+    /**
+     * Warn user before leaving page with unsaved changes
+     */
+    private handleBeforeUnload(e: BeforeUnloadEvent): void {
+        if (this.hasUnsavedChanges) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    }
+
     render(): HTMLElement {
         this.container = document.createElement('div');
         this.container.className = 'step-container';
@@ -377,7 +500,13 @@ export class Step1Form {
         }
 
         this.container.innerHTML = `
-            <h2>Schritt 1: Gruppendaten eingeben</h2>
+            <div class="step-header">
+                <h2>Schritt 1: Gruppendaten eingeben</h2>
+                <div class="draft-status">
+                    <span id="draft-indicator" class="draft-indicator"></span>
+                    ${this.draftStore.hasDraft(this.draftKey) ? '<button type="button" id="discard-draft-btn" class="btn-link">Entwurf verwerfen</button>' : ''}
+                </div>
+            </div>
             <p class="subtitle">Füllen Sie die folgenden Felder aus, um eine neue Group anzulegen.</p>
             ${templateInfo}
             
@@ -562,6 +691,18 @@ export class Step1Form {
         const form = this.container.querySelector('#group-form') as HTMLFormElement;
         form.addEventListener('submit', this.handleSubmit.bind(this));
 
+        // Discard draft button
+        const discardDraftBtn = this.container.querySelector('#discard-draft-btn') as HTMLButtonElement;
+        if (discardDraftBtn) {
+            discardDraftBtn.addEventListener('click', () => this.discardDraft());
+        }
+
+        // Initialize draft indicator
+        this.updateDraftIndicator();
+
+        // Add beforeunload warning for unsaved changes
+        window.addEventListener('beforeunload', this.handleBeforeUnload.bind(this));
+
         const groupNameInput = this.container.querySelector('#group-name') as HTMLInputElement;
         groupNameInput?.addEventListener('input', (e) => {
             this.formData.groupName = (e.target as HTMLInputElement).value;
@@ -571,6 +712,7 @@ export class Step1Form {
                     preview.textContent = `Vorschau: ${this.getNamingPreview()}`;
                 }
             }
+            this.scheduleAutosave();
             this.updateSubmitButton();
         });
         groupNameInput?.addEventListener('blur', () => {
@@ -581,6 +723,7 @@ export class Step1Form {
         campusSelect?.addEventListener('change', (e) => {
             const value = (e.target as HTMLSelectElement).value;
             this.formData.campusId = value ? parseInt(value) : null;
+            this.scheduleAutosave();
             this.validateCampus(campusSelect);
             this.updateSubmitButton();
         });
@@ -592,6 +735,7 @@ export class Step1Form {
             checkbox.addEventListener('change', (e: Event) => {
                 const input = e.target as HTMLInputElement;
                 this.handleCommunityChange(parseInt(input.value), input.checked);
+                this.scheduleAutosave();
                 this.validateCommunities();
             });
         });
@@ -603,6 +747,7 @@ export class Step1Form {
                 this.openPersonModal('Leiter auswählen', (id, display) => {
                     this.formData.leaderId = id;
                     leaderInput.value = display;
+                    this.scheduleAutosave();
                     this.validateLeader(leaderInput);
                     this.updateSubmitButton();
                 });
@@ -624,6 +769,7 @@ export class Step1Form {
                 this.openPersonModal('Hub-Leiter auswählen', (id, display) => {
                     this.formData.hubLeaderId = id;
                     hubInput.value = display;
+                    this.scheduleAutosave();
                 });
             };
             hubInput.addEventListener('click', openHubModal);
@@ -641,6 +787,7 @@ export class Step1Form {
             targetGroupInput.addEventListener('change', (e) => {
                 const value = (e.target as HTMLSelectElement).value;
                 this.formData.targetGroupId = value === '' ? null : parseInt(value, 10);
+                this.scheduleAutosave();
             });
         }
 
@@ -649,6 +796,7 @@ export class Step1Form {
             weekdaySelect.addEventListener('change', (e) => {
                 const value = (e.target as HTMLSelectElement).value;
                 this.formData.weekday = value === '' ? null : parseInt(value, 10);
+                this.scheduleAutosave();
             });
         }
 
@@ -656,6 +804,7 @@ export class Step1Form {
         if (meetingTimeInput && this.isRuntime('meetingTime')) {
             meetingTimeInput.addEventListener('input', (e) => {
                 this.formData.meetingTime = (e.target as HTMLInputElement).value;
+                this.scheduleAutosave();
             });
         }
 
@@ -664,6 +813,7 @@ export class Step1Form {
             groupStatusSelect.addEventListener('change', (e) => {
                 const value = (e.target as HTMLSelectElement).value;
                 this.formData.groupStatusId = value ? parseInt(value, 10) : null;
+                this.scheduleAutosave();
                 this.updateSubmitButton();
             });
         }

@@ -21,6 +21,7 @@ import { FormValidator, ValidationUI } from '../utils/FormValidator';
 import { FixedMembersEditor } from './FixedMembersEditor';
 import { NamingSchemeEditor, type NamingScheme } from './NamingSchemeEditor';
 import { RuntimeFieldsSelector } from './RuntimeFieldsSelector';
+import { DraftStore } from '../services/DraftStore';
 
 const EXCLUDED_GROUP_FIELD_KEYS = new Set([
     'name',
@@ -61,6 +62,11 @@ export class TemplateEditor {
     private namingSchemeEditor?: NamingSchemeEditor;
     private namingScheme: NamingScheme;
     private runtimeFieldsSelector?: RuntimeFieldsSelector;
+    private draftStore: DraftStore;
+    private draftKey: string;
+    private autosaveTimer: number | null = null;
+    private hasUnsavedChanges: boolean = false;
+    private container: HTMLElement | null = null;
     constructor(
         template: GroupTemplate | null,
         campuses: Campus[],
@@ -103,17 +109,150 @@ export class TemplateEditor {
             prefix: template?.namingScheme.prefix || '',
             suffix: template?.namingScheme.suffix || '',
         };
+        
+        // Initialize draft functionality
+        this.draftStore = new DraftStore();
+        this.draftKey = `template-draft-${template?.id || 'new'}`;
+        
+        // Check for existing draft
+        this.checkForDraft();
+    }
+
+    /**
+     * Check for existing draft and offer to resume
+     */
+    private checkForDraft(): void {
+        const draft = this.draftStore.loadDraft<Partial<GroupTemplate>>(this.draftKey);
+        if (draft && draft.data) {
+            const timestamp = this.draftStore.getFormattedTimestamp(draft.timestamp);
+            if (confirm(`Ein Entwurf wurde gefunden (${timestamp}). Möchten Sie diesen wiederherstellen?`)) {
+                // Restore draft data
+                const d = draft.data;
+                if (d.fixedMembers) this.fixedMembers = [...d.fixedMembers];
+                if (d.childGroupIds) this.childGroupIds = [...d.childGroupIds];
+                if (d.parentGroupId !== undefined) this.parentGroupId = d.parentGroupId;
+                if (d.groupTypeId) this.groupTypeId = d.groupTypeId;
+                if (d.runtimeFields) this.runtimeFields = [...d.runtimeFields];
+                if (d.groupFields) this.customFieldValues = { ...d.groupFields };
+                if (d.namingScheme) {
+                    this.namingScheme = {
+                        prefix: d.namingScheme.prefix || '',
+                        suffix: d.namingScheme.suffix || '',
+                    };
+                }
+            } else {
+                this.draftStore.deleteDraft(this.draftKey);
+            }
+        }
+    }
+
+    /**
+     * Save current template data to draft (debounced)
+     */
+    private scheduleAutosave(): void {
+        if (this.autosaveTimer !== null) {
+            clearTimeout(this.autosaveTimer);
+        }
+
+        this.autosaveTimer = window.setTimeout(() => {
+            this.saveDraft();
+        }, 2000);
+
+        this.hasUnsavedChanges = true;
+    }
+
+    /**
+     * Save draft to localStorage
+     */
+    private saveDraft(): void {
+        const draftData: Partial<GroupTemplate> = {
+            fixedMembers: this.fixedMembers,
+            childGroupIds: this.childGroupIds,
+            parentGroupId: this.parentGroupId,
+            groupTypeId: this.groupTypeId,
+            runtimeFields: this.runtimeFields,
+            groupFields: this.customFieldValues,
+            namingScheme: this.namingScheme,
+        };
+
+        this.draftStore.saveDraft(this.draftKey, draftData);
+        this.updateDraftIndicator();
+    }
+
+    /**
+     * Clear draft after successful save
+     */
+    private clearDraft(): void {
+        this.draftStore.deleteDraft(this.draftKey);
+        this.hasUnsavedChanges = false;
+        this.updateDraftIndicator();
+    }
+
+    /**
+     * Update draft saved indicator in UI
+     */
+    private updateDraftIndicator(): void {
+        if (!this.container) return;
+
+        const indicator = this.container.querySelector('#draft-indicator');
+        if (indicator) {
+            const draft = this.draftStore.loadDraft<Partial<GroupTemplate>>(this.draftKey);
+            if (draft) {
+                const timestamp = this.draftStore.getFormattedTimestamp(draft.timestamp);
+                indicator.textContent = `Entwurf gespeichert: ${timestamp}`;
+                indicator.classList.add('visible');
+            } else {
+                indicator.textContent = '';
+                indicator.classList.remove('visible');
+            }
+        }
+    }
+
+    /**
+     * Discard draft and reset
+     */
+    private discardDraft(): void {
+        if (confirm('Möchten Sie alle Änderungen verwerfen?')) {
+            this.draftStore.deleteDraft(this.draftKey);
+            this.hasUnsavedChanges = false;
+            this.cleanup();
+            this.onCancel();
+        }
+    }
+
+    /**
+     * Warn user before leaving page with unsaved changes
+     */
+    private handleBeforeUnload(e: BeforeUnloadEvent): void {
+        if (this.hasUnsavedChanges) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    }
+
+    /**
+     * Cleanup event listeners
+     */
+    private cleanup(): void {
+        window.removeEventListener('beforeunload', this.handleBeforeUnload.bind(this));
     }
 
     render(): HTMLElement {
         const container = document.createElement('div');
         container.className = 'template-editor';
+        this.container = container;
 
         // Header
         const header = document.createElement('div');
         header.className = 'template-editor-header';
         header.innerHTML = `
-            <h2>${this.template ? 'Vorlage bearbeiten' : 'Neue Vorlage erstellen'}</h2>
+            <div class="step-header">
+                <h2>${this.template ? 'Vorlage bearbeiten' : 'Neue Vorlage erstellen'}</h2>
+                <div class="draft-status">
+                    <span id="draft-indicator" class="draft-indicator"></span>
+                    ${this.draftStore.hasDraft(this.draftKey) ? '<button type="button" id="discard-draft-btn" class="btn-link">Änderungen verwerfen</button>' : ''}
+                </div>
+            </div>
         `;
         container.appendChild(header);
 
@@ -147,6 +286,7 @@ export class TemplateEditor {
             scheme: this.namingScheme,
             onChange: (scheme) => {
                 this.namingScheme = scheme;
+                this.scheduleAutosave();
             },
         });
         this.namingSchemeEditor.init();
@@ -297,6 +437,7 @@ export class TemplateEditor {
             groupTypeId: this.groupTypeId,
             onChange: (members) => {
                 this.fixedMembers = members;
+                this.scheduleAutosave();
             },
         });
         void this.fixedMembersEditor.init();
@@ -381,6 +522,7 @@ export class TemplateEditor {
             selectedFields: this.runtimeFields,
             onChange: (fields) => {
                 this.runtimeFields = fields;
+                this.scheduleAutosave();
             },
         });
         this.runtimeFieldsSelector.init();
@@ -402,7 +544,17 @@ export class TemplateEditor {
         cancelButton.type = 'button';
         cancelButton.className = 'btn btn-secondary';
         cancelButton.textContent = 'Abbrechen';
-        cancelButton.addEventListener('click', () => this.onCancel());
+        cancelButton.addEventListener('click', () => {
+            if (this.hasUnsavedChanges) {
+                if (confirm('Sie haben ungespeicherte Änderungen. Möchten Sie wirklich abbrechen?')) {
+                    this.cleanup();
+                    this.onCancel();
+                }
+            } else {
+                this.cleanup();
+                this.onCancel();
+            }
+        });
         buttons.appendChild(cancelButton);
 
         if (this.onDelete && this.template?.id) {
@@ -428,17 +580,40 @@ export class TemplateEditor {
         form.appendChild(buttons);
         container.appendChild(form);
 
+        // Discard draft button
+        const discardDraftBtn = container.querySelector('#discard-draft-btn') as HTMLButtonElement;
+        if (discardDraftBtn) {
+            discardDraftBtn.addEventListener('click', () => this.discardDraft());
+        }
+
+        // Initialize draft indicator
+        this.updateDraftIndicator();
+
+        // Add beforeunload warning for unsaved changes
+        window.addEventListener('beforeunload', this.handleBeforeUnload.bind(this));
+
         // Add validation event listeners
         const templateNameInput = form.querySelector('input[name="name"]') as HTMLInputElement;
         if (templateNameInput) {
+            templateNameInput.addEventListener('input', () => {
+                this.scheduleAutosave();
+            });
             templateNameInput.addEventListener('blur', () => {
                 this.validateTemplateName(templateNameInput);
+            });
+        }
+
+        const descriptionInput = form.querySelector('textarea[name="description"]') as HTMLTextAreaElement;
+        if (descriptionInput) {
+            descriptionInput.addEventListener('input', () => {
+                this.scheduleAutosave();
             });
         }
 
         const campusSelect = form.querySelector('select[name="campusId"]') as HTMLSelectElement;
         if (campusSelect) {
             campusSelect.addEventListener('change', () => {
+                this.scheduleAutosave();
                 this.validateCampus(campusSelect);
             });
         }
@@ -448,6 +623,7 @@ export class TemplateEditor {
             const checkboxes = communitiesCheckboxGroup.querySelectorAll('input[type="checkbox"]');
             checkboxes.forEach((checkbox) => {
                 checkbox.addEventListener('change', () => {
+                    this.scheduleAutosave();
                     this.validateCommunities(communitiesCheckboxGroup);
                 });
             });
@@ -459,6 +635,7 @@ export class TemplateEditor {
             groupTypeSelect.addEventListener('change', (e) => {
                 const value = (e.target as HTMLSelectElement).value;
                 this.groupTypeId = value ? parseInt(value, 10) : undefined;
+                this.scheduleAutosave();
                 void this.fixedMembersEditor?.setGroupType(this.groupTypeId);
             });
         }
@@ -480,6 +657,7 @@ export class TemplateEditor {
                 this.openGroupModal('Übergeordnete Gruppe auswählen', (group: SearchResult) => {
                     this.parentGroupId = group.id;
                     this.groupNameCache.set(group.id, group.name);
+                    this.scheduleAutosave();
                     setParentDisplay(group.id, group.name);
                 });
             };
@@ -512,6 +690,7 @@ export class TemplateEditor {
                     if (!this.childGroupIds.includes(group.id)) {
                         this.childGroupIds.push(group.id);
                         this.groupNameCache.set(group.id, group.name);
+                        this.scheduleAutosave();
                     }
                     childSearch.value = '';
                     void this.renderChildGroupList(childList);
@@ -566,6 +745,9 @@ export class TemplateEditor {
         const select = document.createElement('select');
         select.name = name;
         select.required = required;
+        select.addEventListener('change', () => {
+            this.scheduleAutosave();
+        });
 
         if (!required) {
             const emptyOption = document.createElement('option');
@@ -633,6 +815,9 @@ export class TemplateEditor {
         checkbox.type = 'checkbox';
         checkbox.name = name;
         checkbox.checked = checked;
+        checkbox.addEventListener('change', () => {
+            this.scheduleAutosave();
+        });
 
         labelEl.appendChild(checkbox);
         labelEl.appendChild(document.createTextNode(label));
@@ -695,7 +880,10 @@ export class TemplateEditor {
             const input = document.createElement('input');
             input.type = 'checkbox';
             input.checked = Boolean(currentValue);
-            input.addEventListener('change', () => this.setCustomFieldValue(field.key, input.checked));
+            input.addEventListener('change', () => {
+                this.setCustomFieldValue(field.key, input.checked);
+                this.scheduleAutosave();
+            });
             label.appendChild(input);
             label.appendChild(document.createTextNode('Aktiv'));
             wrapper.appendChild(label);
@@ -742,6 +930,7 @@ export class TemplateEditor {
                 } else {
                     this.setCustomFieldValue(field.key, this.parseValue(value));
                 }
+                this.scheduleAutosave();
             });
 
             return select;
@@ -788,6 +977,7 @@ export class TemplateEditor {
             select.addEventListener('change', () => {
                 const selectedValues = Array.from(select.selectedOptions).map((o) => this.parseValue(o.value));
                 this.setCustomFieldValue(field.key, selectedValues.length > 0 ? selectedValues : undefined);
+                this.scheduleAutosave();
             });
 
             return select;
@@ -800,6 +990,7 @@ export class TemplateEditor {
             input.addEventListener('input', () => {
                 const value = input.value;
                 this.setCustomFieldValue(field.key, value === '' ? undefined : Number(value));
+                this.scheduleAutosave();
             });
             return input;
         }
@@ -811,6 +1002,7 @@ export class TemplateEditor {
             input.addEventListener('input', () => {
                 const value = input.value;
                 this.setCustomFieldValue(field.key, value === '' ? undefined : value);
+                this.scheduleAutosave();
             });
             return input;
         }
@@ -821,6 +1013,7 @@ export class TemplateEditor {
             textarea.addEventListener('input', () => {
                 const value = textarea.value;
                 this.setCustomFieldValue(field.key, value === '' ? undefined : value);
+                this.scheduleAutosave();
             });
             return textarea;
         }
@@ -832,6 +1025,7 @@ export class TemplateEditor {
         input.addEventListener('input', () => {
             const value = input.value;
             this.setCustomFieldValue(field.key, value === '' ? undefined : value);
+            this.scheduleAutosave();
         });
         return input;
     }
@@ -894,6 +1088,7 @@ export class TemplateEditor {
                 remove.textContent = 'Entfernen';
                 remove.addEventListener('click', () => {
                     this.childGroupIds.splice(index, 1);
+                    this.scheduleAutosave();
                     void this.renderChildGroupList(listEl);
                 });
 
@@ -975,6 +1170,8 @@ export class TemplateEditor {
             updatedAt: new Date().toISOString(),
         };
 
+        this.clearDraft();
+        this.cleanup();
         this.onSave(template);
     }
 

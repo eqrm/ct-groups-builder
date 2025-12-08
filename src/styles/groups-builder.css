@@ -1957,3 +1957,43 @@
     }
 }
 
+/* Draft Indicator */
+.step-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: var(--space-md);
+}
+
+.step-header h2 {
+    margin: 0;
+}
+
+.draft-status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+}
+
+.draft-indicator {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-secondary);
+    opacity: 0;
+    transition: opacity var(--transition-base);
+}
+
+.draft-indicator.visible {
+    opacity: 1;
+}
+
+@media (max-width: 640px) {
+    .step-header {
+        flex-direction: column;
+        gap: var(--space-sm);
+    }
+
+    .draft-status {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
