@@ -469,7 +469,7 @@
     - Content padding
     - Smooth 300ms transition
     - Hover state on header
-  - [ ] Write tests for toggle behavior
+  - [x] Write tests for toggle behavior
 
 - [ ] **T015: Refactor Template Editor with Collapsible Sections**
   - [ ] Open `src/components/TemplateEditor.ts`
