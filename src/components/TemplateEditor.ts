@@ -319,33 +319,48 @@ export class TemplateEditor {
         // Age Groups (Communities)
         const ageGroupsGroup = document.createElement('div');
         ageGroupsGroup.className = 'form-group';
-        ageGroupsGroup.innerHTML = '<label>Communities</label>';
+        
+        const fieldset = document.createElement('fieldset');
+        const legend = document.createElement('legend');
+        legend.className = 'required';
+        legend.textContent = 'Communities';
+        fieldset.appendChild(legend);
 
         const checkboxContainer = document.createElement('div');
         checkboxContainer.className = 'checkbox-group';
+        checkboxContainer.setAttribute('role', 'group');
+        checkboxContainer.setAttribute('aria-required', 'true');
         this.ageGroups.forEach(ag => {
-            const label = document.createElement('label');
-            label.className = 'checkbox-label';
+            const checkboxItem = document.createElement('div');
+            checkboxItem.className = 'checkbox-item';
+            
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
+            checkbox.id = `agegroup-${ag.id}`;
             checkbox.name = `agegroup_${ag.id}`;
             checkbox.value = ag.id.toString();
             checkbox.checked = (this.template?.ageGroupIds || []).includes(ag.id);
-            label.appendChild(checkbox);
-            label.appendChild(document.createTextNode(ag.name));
-            checkboxContainer.appendChild(label);
+            
+            const label = document.createElement('label');
+            label.setAttribute('for', `agegroup-${ag.id}`);
+            label.textContent = ag.name;
+            
+            checkboxItem.appendChild(checkbox);
+            checkboxItem.appendChild(label);
+            checkboxContainer.appendChild(checkboxItem);
         });
-        ageGroupsGroup.appendChild(checkboxContainer);
+        fieldset.appendChild(checkboxContainer);
+        ageGroupsGroup.appendChild(fieldset);
         structureSection.appendChild(ageGroupsGroup);
 
         // Parent Group (search)
         const parentGroup = document.createElement('div');
         parentGroup.className = 'form-group';
         parentGroup.innerHTML = `
-            <label>Übergeordnete Gruppe (optional)</label>
+            <label for="parent-group-search">Übergeordnete Gruppe (optional)</label>
             <div class="search-input-display">
                 <input type="text" id="parent-group-search" placeholder="Gruppe auswählen" value="${this.parentGroupId ? `ID ${this.parentGroupId}` : ''}" autocomplete="off" readonly />
-                <button type="button" class="btn btn-secondary" id="parent-group-open-modal">Suchen</button>
+                <button type="button" class="btn btn-secondary" id="parent-group-open-modal" aria-label="Übergeordnete Gruppe suchen">Suchen</button>
             </div>
             ${this.parentGroupId ? `<small class="text-muted">Aktuell: ID ${this.parentGroupId}</small>` : ''}
         `;
@@ -355,10 +370,10 @@ export class TemplateEditor {
         const childGroupsBlock = document.createElement('div');
         childGroupsBlock.className = 'form-group';
         childGroupsBlock.innerHTML = `
-            <label>Untergeordnete Gruppen (optional)</label>
+            <label for="child-group-search">Untergeordnete Gruppen (optional)</label>
             <div class="search-input-display">
                 <input type="text" id="child-group-search" placeholder="Gruppennamen suchen" autocomplete="off" readonly />
-                <button type="button" class="btn btn-secondary" id="child-group-open-modal">Suchen</button>
+                <button type="button" class="btn btn-secondary" id="child-group-open-modal" aria-label="Untergeordnete Gruppe suchen">Suchen</button>
             </div>
             <div id="child-group-list" class="badge-list"></div>
         `;
@@ -740,11 +755,16 @@ export class TemplateEditor {
 
         const labelEl = document.createElement('label');
         labelEl.textContent = label + (required ? ' *' : '');
+        labelEl.setAttribute('for', `select-${name}`);
         group.appendChild(labelEl);
 
         const select = document.createElement('select');
+        select.id = `select-${name}`;
         select.name = name;
         select.required = required;
+        if (required) {
+            select.setAttribute('aria-required', 'true');
+        }
         select.addEventListener('change', () => {
             this.scheduleAutosave();
         });

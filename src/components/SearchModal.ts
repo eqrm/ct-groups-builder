@@ -35,12 +35,22 @@ export class SearchModal {
         this.modal.className = 'search-modal';
         this.modal.innerHTML = `
             <div class="search-modal-header">
-                <h3>${this.options.title}</h3>
+                <h3 id="search-modal-title">${this.options.title}</h3>
                 <button type="button" class="search-modal-close" aria-label="Schließen">×</button>
             </div>
             <div class="search-modal-body">
-                <input type="text" class="search-modal-input" placeholder="${this.options.placeholder || 'Tippe, um zu suchen'}" autocomplete="off" />
-                <div class="search-modal-results" role="listbox"></div>
+                <input 
+                    type="text" 
+                    class="search-modal-input" 
+                    placeholder="${this.options.placeholder || 'Tippe, um zu suchen'}" 
+                    autocomplete="off"
+                    aria-label="${this.options.title}"
+                    aria-controls="search-results"
+                    aria-autocomplete="list"
+                    role="combobox"
+                    aria-expanded="true"
+                />
+                <div class="search-modal-results" id="search-results" role="listbox" aria-labelledby="search-modal-title"></div>
             </div>
         `;
 

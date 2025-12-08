@@ -250,19 +250,27 @@ export class GroupsBuilderApp {
         wrapper.className = 'groups-builder';
 
         // Header
-        const header = document.createElement('div');
+        const header = document.createElement('header');
+        header.setAttribute('role', 'banner');
         header.innerHTML = `
-            <h1>Groups Builder</h1>
+            <h1 id="app-title">Groups Builder</h1>
             <p class="subtitle">Erstellen Sie einfach und schnell neue eGroups mit allen erforderlichen Einstellungen.</p>
         `;
         wrapper.appendChild(header);
+
+        // Main content area
+        const mainContent = document.createElement('main');
+        mainContent.setAttribute('role', 'main');
+        mainContent.setAttribute('aria-label', 'Groups Builder');
 
         // Error Message
         if (this.state.error) {
             const errorDiv = document.createElement('div');
             errorDiv.className = 'error-message';
+            errorDiv.setAttribute('role', 'alert');
+            errorDiv.setAttribute('aria-live', 'assertive');
             errorDiv.textContent = this.state.error;
-            wrapper.appendChild(errorDiv);
+            mainContent.appendChild(errorDiv);
         }
 
         // Content based on state
@@ -274,8 +282,23 @@ export class GroupsBuilderApp {
                 'Wird geladen...';
 
             const loading = new LoadingSpinner(loadingMessage);
-            wrapper.appendChild(loading.render());
+            const loadingContainer = document.createElement('div');
+            loadingContainer.setAttribute('role', 'region');
+            loadingContainer.setAttribute('aria-label', 'Laden');
+            loadingContainer.setAttribute('aria-busy', 'true');
+            loadingContainer.appendChild(loading.render());
+            mainContent.appendChild(loadingContainer);
         } else if (this.state.currentStep === 0 && !this.state.isEditingTemplate) {
+            const stepContainer = document.createElement('div');
+            stepContainer.setAttribute('role', 'region');
+            stepContainer.setAttribute('aria-labelledby', 'step-template-selection');
+            
+            const stepHeading = document.createElement('h2');
+            stepHeading.id = 'step-template-selection';
+            stepHeading.className = 'sr-only';
+            stepHeading.textContent = 'Schritt 1: Vorlagenauswahl';
+            stepContainer.appendChild(stepHeading);
+            
             const templateSelection = new TemplateSelection(
                 this.state.templates || [],
                 this.campuses,
@@ -286,8 +309,19 @@ export class GroupsBuilderApp {
                 this.handleEditTemplate.bind(this),
                 this.handleDeleteTemplate.bind(this)
             );
-            wrapper.appendChild(templateSelection.render());
+            stepContainer.appendChild(templateSelection.render());
+            mainContent.appendChild(stepContainer);
         } else if (this.state.currentStep === 0.5 && this.state.isEditingTemplate) {
+            const stepContainer = document.createElement('div');
+            stepContainer.setAttribute('role', 'region');
+            stepContainer.setAttribute('aria-labelledby', 'step-template-editor');
+            
+            const stepHeading = document.createElement('h2');
+            stepHeading.id = 'step-template-editor';
+            stepHeading.className = 'sr-only';
+            stepHeading.textContent = this.state.selectedTemplate ? 'Vorlage bearbeiten' : 'Neue Vorlage erstellen';
+            stepContainer.appendChild(stepHeading);
+            
             const templateEditor = new TemplateEditor(
                 this.state.selectedTemplate || null,
                 this.campuses,
@@ -303,8 +337,19 @@ export class GroupsBuilderApp {
                 this.handleDeleteTemplate.bind(this),
                 this.baseUrl
             );
-            wrapper.appendChild(templateEditor.render());
+            stepContainer.appendChild(templateEditor.render());
+            mainContent.appendChild(stepContainer);
         } else if (this.state.currentStep === 1) {
+            const stepContainer = document.createElement('div');
+            stepContainer.setAttribute('role', 'region');
+            stepContainer.setAttribute('aria-labelledby', 'step-group-details');
+            
+            const stepHeading = document.createElement('h2');
+            stepHeading.id = 'step-group-details';
+            stepHeading.className = 'sr-only';
+            stepHeading.textContent = 'Schritt 2: Gruppendetails';
+            stepContainer.appendChild(stepHeading);
+            
             const step1 = new Step1Form(
                 this.state.formData,
                 this.campuses,
@@ -314,8 +359,19 @@ export class GroupsBuilderApp {
                 this.baseUrl,
                 this.groupDbFields
             );
-            wrapper.appendChild(step1.render());
+            stepContainer.appendChild(step1.render());
+            mainContent.appendChild(stepContainer);
         } else if (this.state.currentStep === 2 && this.state.createdGroupId) {
+            const stepContainer = document.createElement('div');
+            stepContainer.setAttribute('role', 'region');
+            stepContainer.setAttribute('aria-labelledby', 'step-confirmation');
+            
+            const stepHeading = document.createElement('h2');
+            stepHeading.id = 'step-confirmation';
+            stepHeading.className = 'sr-only';
+            stepHeading.textContent = 'Schritt 3: Bestätigung';
+            stepContainer.appendChild(stepHeading);
+            
             const step2 = new Step2Confirmation(
                 this.state.createdGroupId,
                 this.state.formData.groupName,
@@ -335,9 +391,11 @@ export class GroupsBuilderApp {
                     this.render();
                 }
             );
-            wrapper.appendChild(step2.render());
+            stepContainer.appendChild(step2.render());
+            mainContent.appendChild(stepContainer);
         }
 
+        wrapper.appendChild(mainContent);
         this.container.appendChild(wrapper);
     }
 }

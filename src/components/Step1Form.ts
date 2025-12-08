@@ -513,7 +513,7 @@ export class Step1Form {
             <form id="group-form">
                 <!-- Group Name -->
                 <div class="form-group">
-                    <label class="required">Name der eGroup</label>
+                    <label for="group-name" class="required">Name der eGroup</label>
                     <input 
                         type="text" 
                         id="group-name" 
@@ -521,6 +521,8 @@ export class Step1Form {
                         placeholder="z.B. Youth Group Berlin"
                         ${this.isRuntime('groupName') ? '' : 'disabled'}
                         required
+                        aria-required="true"
+                        ${this.template ? 'aria-describedby="naming-preview"' : ''}
                     />
                     ${this.template ? `<small id="naming-preview" style="color: var(--text-secondary); display: block; margin-top: 0.5rem;">Vorschau: ${this.getNamingPreview()}</small>` : ''}
                     ${!this.isRuntime('groupName') ? '<small class="text-muted">Durch Vorlage festgelegt</small>' : ''}
@@ -528,8 +530,13 @@ export class Step1Form {
 
                 <!-- Campus -->
                 <div class="form-group">
-                    <label class="required">Standort</label>
-                    <select id="campus-select" ${this.isRuntime('campusId') ? '' : 'disabled'} required>
+                    <label for="campus-select" class="required">Standort</label>
+                    <select 
+                        id="campus-select" 
+                        ${this.isRuntime('campusId') ? '' : 'disabled'} 
+                        required
+                        aria-required="true"
+                    >
                         <option value="">-- Bitte wählen --</option>
                         ${this.campuses
                             .map(
@@ -546,32 +553,34 @@ export class Step1Form {
 
                 <!-- Communities -->
                 <div class="form-group">
-                    <label class="required">Communities</label>
-                    <div class="checkbox-group" id="communities-group">
-                        ${this.ageGroups
-                            .map((ageGroup) => {
-                                const isChecked = this.formData.communityIds.includes(ageGroup.id);
-                                return `
-                                <div class="checkbox-item">
-                                    <input 
-                                        type="checkbox" 
-                                        id="community-${ageGroup.id}" 
-                                        value="${ageGroup.id}"
-                                        ${isChecked ? 'checked' : ''}
-                                        ${this.isRuntime('communityIds') ? '' : 'disabled'}
-                                    />
-                                    <label for="community-${ageGroup.id}">${ageGroup.name}</label>
-                                </div>
-                            `;
-                            })
-                            .join('')}
-                    </div>
-                    ${!this.isRuntime('communityIds') ? '<small class="text-muted">Durch Vorlage festgelegt</small>' : ''}
+                    <fieldset>
+                        <legend class="required">Communities</legend>
+                        <div class="checkbox-group" id="communities-group" role="group" aria-required="true">
+                            ${this.ageGroups
+                                .map((ageGroup) => {
+                                    const isChecked = this.formData.communityIds.includes(ageGroup.id);
+                                    return `
+                                    <div class="checkbox-item">
+                                        <input 
+                                            type="checkbox" 
+                                            id="community-${ageGroup.id}" 
+                                            value="${ageGroup.id}"
+                                            ${isChecked ? 'checked' : ''}
+                                            ${this.isRuntime('communityIds') ? '' : 'disabled'}
+                                        />
+                                        <label for="community-${ageGroup.id}">${ageGroup.name}</label>
+                                    </div>
+                                `;
+                                })
+                                .join('')}
+                        </div>
+                        ${!this.isRuntime('communityIds') ? '<small class="text-muted">Durch Vorlage festgelegt</small>' : ''}
+                    </fieldset>
                 </div>
 
                 <!-- Leader -->
                 <div class="form-group">
-                    <label class="required">Leiter</label>
+                    <label for="leader-search" class="required">Leiter</label>
                     ${this.isRuntime('leaderId')
                         ? `
                             <div class="search-input-display">
@@ -583,8 +592,9 @@ export class Step1Form {
                                     autocomplete="off"
                                     readonly
                                     required
+                                    aria-required="true"
                                 />
-                                <button type="button" class="btn btn-secondary" id="leader-open-modal">Suchen</button>
+                                <button type="button" class="btn btn-secondary" id="leader-open-modal" aria-label="Leiter suchen und auswählen">Suchen</button>
                             </div>
                           `
                         : '<small class="text-muted">Durch Vorlage festgelegt</small>'}
@@ -592,7 +602,7 @@ export class Step1Form {
 
                 <!-- Hub Leader (optional) -->
                 <div class="form-group">
-                    <label>Hub-Leiter (optional)</label>
+                    <label for="hub-leader-search">Hub-Leiter (optional)</label>
                     ${this.isRuntime('hubLeaderId')
                         ? `
                             <div class="search-input-display">
@@ -604,14 +614,14 @@ export class Step1Form {
                                     autocomplete="off"
                                     readonly
                                 />
-                                <button type="button" class="btn btn-secondary" id="hub-leader-open-modal">Suchen</button>
+                                <button type="button" class="btn btn-secondary" id="hub-leader-open-modal" aria-label="Hub-Leiter suchen und auswählen">Suchen</button>
                             </div>
                           `
                         : '<small class="text-muted">Durch Vorlage festgelegt</small>'}
                 </div>
 
                 <div class="form-group">
-                    <label>Zielgruppe</label>
+                    <label for="target-group-id">Zielgruppe</label>
                     ${this.isRuntime('targetGroupId')
                         ? `
                             <select id="target-group-id">
@@ -623,7 +633,7 @@ export class Step1Form {
                 </div>
 
                 <div class="form-group">
-                    <label>Wochentag</label>
+                    <label for="weekday-select">Wochentag</label>
                     ${this.isRuntime('weekday')
                         ? `
                             <select id="weekday-select">
@@ -641,7 +651,7 @@ export class Step1Form {
                 </div>
 
                 <div class="form-group">
-                    <label>Uhrzeit</label>
+                    <label for="meeting-time">Uhrzeit</label>
                     ${this.isRuntime('meetingTime')
                         ? `
                             <input
@@ -655,7 +665,7 @@ export class Step1Form {
                 </div>
 
                 <div class="form-group">
-                    <label>Status</label>
+                    <label for="group-status">Status</label>
                     ${this.isRuntime('groupStatusId')
                         ? `
                             <select id="group-status">

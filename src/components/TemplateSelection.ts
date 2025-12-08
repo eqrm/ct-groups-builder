@@ -169,6 +169,7 @@ export class TemplateSelection {
             const editButton = document.createElement('button');
             editButton.className = 'btn btn-secondary';
             editButton.textContent = 'Bearbeiten';
+            editButton.setAttribute('aria-label', `Vorlage "${template.name}" bearbeiten`);
             editButton.addEventListener('click', () => this.onEditTemplate!(template));
             buttons.appendChild(editButton);
         }
@@ -177,6 +178,7 @@ export class TemplateSelection {
             const deleteButton = document.createElement('button');
             deleteButton.className = 'btn btn-danger';
             deleteButton.textContent = 'Löschen';
+            deleteButton.setAttribute('aria-label', `Vorlage "${template.name}" löschen`);
             deleteButton.addEventListener('click', async () => {
                 const confirmed = await getConfirmationDialog().show({
                     title: 'Vorlage löschen',
