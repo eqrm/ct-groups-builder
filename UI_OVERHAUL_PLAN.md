@@ -195,14 +195,14 @@
 
 ### 2.5 Autosave & Draft System
 
-- [ ] **Task 2.5.1** - Create DraftStore service
+- [x] **Task 2.5.1** - Create DraftStore service
   - Create new file `src/services/DraftStore.ts`
   - Use browser localStorage for draft persistence
   - Implement methods: `saveDraft(key, data)`, `loadDraft(key)`, `deleteDraft(key)`, `hasDraft(key)`
   - Add timestamp to drafts for "Last saved X minutes ago" display
   - Implement draft expiration (delete drafts older than 7 days)
 
-- [ ] **Task 2.5.2** - Add autosave to Step1Form
+- [x] **Task 2.5.2** - Add autosave to Step1Form
   - Add debounced autosave (save 2 seconds after last user input)
   - Save form data to DraftStore with key `group-creation-draft-${Date.now()}`
   - Show "Draft saved" indicator in UI (small text near form title)
@@ -210,7 +210,7 @@
   - Add "Discard draft" button if draft exists
   - Clear draft after successful group creation
 
-- [ ] **Task 2.5.3** - Add autosave to TemplateEditor
+- [x] **Task 2.5.3** - Add autosave to TemplateEditor
   - Add debounced autosave (save 2 seconds after last user input)
   - Save template data to DraftStore with key `template-draft-${templateId || 'new'}`
   - Show "Draft saved at HH:MM" indicator in UI
@@ -218,7 +218,7 @@
   - Add "Discard changes" button that restores from draft or original
   - Clear draft after successful template save
 
-- [ ] **Task 2.5.4** - Add unsaved changes warning
+- [x] **Task 2.5.4** - Add unsaved changes warning
   - Add `hasUnsavedChanges` flag to Step1Form and TemplateEditor
   - Set flag to true when form data differs from initial/saved state
   - On navigation away (back button, template selection), show ConfirmationDialog if hasUnsavedChanges
