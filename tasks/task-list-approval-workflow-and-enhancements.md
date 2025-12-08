@@ -396,7 +396,7 @@
     - Clear visual hierarchy
     - Adequate spacing
     - Accessible buttons and form controls
-  - [ ] Write tests for approve/reject flows
+  - [x] Write tests for approve/reject flows
 
 - [x] **T013: Bulk Approve/Reject Operations**
   - [x] Add to `src/services/RequestStore.ts`
@@ -439,7 +439,7 @@
     - Continue processing remaining requests on error
     - Collect all errors for summary
     - Don't fail entire operation on single error
-  - [ ] Write tests for bulk operations
+  - [x] Write tests for bulk operations
 
 ---
 
