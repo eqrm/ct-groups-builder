@@ -78,6 +78,10 @@ export class Step1Form {
             'signUpOpeningDate',
             'signUpClosingDate',
             'color',
+            // New person default fields (shown elsewhere in the form)
+            'newPersonCampusId',
+            'newPersonStatusId',
+            'newPersonDepartmentId',
         ]);
 
         const ALLOWED_SYSTEM_FIELDS = new Set(['meetingRhythmId']);
@@ -85,7 +89,7 @@ export class Step1Form {
         return this.groupDbFields
             .filter((field) => !EXCLUDED_GROUP_FIELD_KEYS.has(field.key))
             .filter((field) => !field.hideInFrontend)
-            .filter((field) => field.createdByChurch === true || ALLOWED_SYSTEM_FIELDS.has(field.key) || (Array.isArray(field.options) && field.options.length > 0))
+            .filter((field) => field.createdByChurch === true || ALLOWED_SYSTEM_FIELDS.has(field.key))
             .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     }
 
@@ -833,6 +837,14 @@ export class Step1Form {
 
     private buildCustomGroupFieldsSection(): HTMLElement | null {
         const fields = this.getVisibleGroupFields();
+        console.log('=== Custom Fields Debug ===');
+        console.log('Total group dbfields:', this.groupDbFields.length);
+        console.log('Visible fields after filtering:', fields.length);
+        fields.forEach(f => {
+            console.log(`  - ${f.key} (${f.name}), createdByChurch: ${f.createdByChurch}`);
+        });
+        console.log('===========================');
+        
         if (fields.length === 0) return null;
 
         const section = document.createElement('div');

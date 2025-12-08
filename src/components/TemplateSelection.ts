@@ -5,7 +5,7 @@
 import type { GroupTemplate, Campus, AgeGroup } from '../models/types';
 import { getConfirmationDialog } from './ConfirmationDialog';
 import { EmptyState } from './EmptyState';
-import { toast } from '../main';
+import { toast } from '../utils/toast-instance';
 
 export class TemplateSelection {
     private templates: GroupTemplate[];

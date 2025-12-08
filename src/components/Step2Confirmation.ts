@@ -4,7 +4,7 @@
 
 import type { GroupTemplate } from '../models/types';
 import { GROUP_CONFIG } from '../config/constants';
-import { toast } from '../main';
+import { toast } from '../utils/toast-instance';
 
 export class Step2Confirmation {
     private groupId: number;

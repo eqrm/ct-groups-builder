@@ -7,7 +7,7 @@ import type { GroupTypeRole } from '../models/types';
 import { SearchService } from '../services/SearchService';
 import { SearchModal } from './SearchModal';
 import { RolesService } from '../services/RolesService';
-import { toast } from '../main';
+import { toast } from '../utils/toast-instance';
 
 export interface FixedMember {
     personId: number;

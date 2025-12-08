@@ -27,10 +27,6 @@ if (import.meta.env.MODE === 'development' && username && password) {
 const KEY = import.meta.env.VITE_KEY;
 export { KEY };
 
-// Initialize toast notification system
-const toast = getToastInstance();
-export { toast };
-
 // Initialize the Groups Builder application
 const appContainer = document.querySelector<HTMLDivElement>('#app')!;
 const app = new GroupsBuilderApp(appContainer, baseUrl);

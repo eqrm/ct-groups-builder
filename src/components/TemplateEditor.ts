@@ -15,7 +15,7 @@ import { SearchService, type SearchResult } from '../services/SearchService';
 import { SearchModal } from './SearchModal';
 import { GroupsService } from '../services/GroupsService';
 import { GROUP_STATUS_OPTIONS, GROUP_CONFIG } from '../config/constants';
-import { toast } from '../main';
+import { toast } from '../utils/toast-instance';
 import { getConfirmationDialog } from './ConfirmationDialog';
 import { FormValidator, ValidationUI } from '../utils/FormValidator';
 import { FixedMembersEditor } from './FixedMembersEditor';
@@ -39,6 +39,10 @@ const EXCLUDED_GROUP_FIELD_KEYS = new Set([
     'signUpOpeningDate',
     'signUpClosingDate',
     'color',
+    // New person default fields (shown elsewhere in the form)
+    'newPersonCampusId',
+    'newPersonStatusId',
+    'newPersonDepartmentId',
 ]);
 
 export class TemplateEditor {
@@ -873,7 +877,7 @@ export class TemplateEditor {
         return this.groupDbFields
             .filter((field) => !EXCLUDED_GROUP_FIELD_KEYS.has(field.key))
             .filter((field) => !field.hideInFrontend)
-            .filter((field) => field.createdByChurch === true || ALLOWED_SYSTEM_FIELDS.has(field.key) || (Array.isArray(field.options) && field.options.length > 0))
+            .filter((field) => field.createdByChurch === true || ALLOWED_SYSTEM_FIELDS.has(field.key))
             .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     }
 
