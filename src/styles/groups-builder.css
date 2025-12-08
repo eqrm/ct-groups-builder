@@ -94,20 +94,20 @@
     --color-secondary-hover: var(--secondary-700);
     --color-secondary-active: var(--secondary-800);
     
-    --color-success: var(--success-600);
-    --color-success-hover: var(--success-700);
+    --color-success: var(--success-700);
+    --color-success-hover: var(--success-800);
     --color-success-light: var(--success-50);
     
-    --color-error: var(--error-500);
-    --color-error-hover: var(--error-600);
+    --color-error: var(--error-600);
+    --color-error-hover: var(--error-700);
     --color-error-light: var(--error-50);
     
-    --color-warning: var(--warning-500);
-    --color-warning-hover: var(--warning-600);
+    --color-warning: var(--warning-700);
+    --color-warning-hover: var(--warning-800);
     --color-warning-light: var(--warning-50);
     
-    --color-info: var(--info-500);
-    --color-info-hover: var(--info-600);
+    --color-info: var(--info-700);
+    --color-info-hover: var(--info-800);
     --color-info-light: var(--info-50);
 
     /* Text Colors */
@@ -206,6 +206,21 @@
     --background-secondary: var(--color-bg-secondary);
 }
 
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+img,
+picture,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    height: auto;
+}
+
 /* Global Focus Styles */
 a:focus,
 button:focus,
@@ -286,6 +301,15 @@ textarea:focus-visible {
     color: var(--color-text-primary);
     background-color: var(--color-bg-primary);
     transition: border-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+.form-group input[type='text']::placeholder,
+.form-group select::placeholder,
+.form-control::placeholder,
+input[type='search']::placeholder,
+textarea::placeholder {
+    color: var(--color-text-secondary);
+    opacity: 1;
 }
 
 .form-group input[type='text']:focus,
@@ -448,7 +472,7 @@ textarea:focus-visible {
 }
 
 .btn-success:active:not(:disabled) {
-    background-color: var(--success-700);
+    background-color: var(--success-800);
 }
 
 .btn-success:focus-visible {
@@ -468,7 +492,7 @@ textarea:focus-visible {
 }
 
 .btn-danger:active:not(:disabled) {
-    background-color: var(--error-700);
+    background-color: var(--error-800);
 }
 
 .btn-danger:focus-visible {
@@ -999,6 +1023,7 @@ textarea:focus-visible {
 .button-group {
     display: flex;
     gap: var(--space-md);
+    flex-wrap: wrap;
     margin-top: var(--space-xl);
 }
 
@@ -1022,6 +1047,67 @@ textarea:focus-visible {
     color: var(--color-text-secondary);
     font-size: var(--font-size-sm);
     margin-top: var(--space-xs);
+}
+
+/* Progress Bar */
+.progress-bar {
+    width: 100%;
+}
+
+.progress-track {
+    position: relative;
+    width: 100%;
+    height: 0.5rem;
+    background-color: var(--color-bg-tertiary);
+    border-radius: var(--radius-full);
+    overflow: hidden;
+}
+
+.progress-fill {
+    position: relative;
+    height: 100%;
+    width: 0;
+    background: var(--color-primary);
+    transition: width var(--transition-slow) ease;
+}
+
+.progress-bar.progress-success .progress-fill {
+    background: var(--color-success);
+}
+
+.progress-bar.progress-sm .progress-track {
+    height: 0.375rem;
+}
+
+.progress-bar.progress-lg .progress-track {
+    height: 0.75rem;
+}
+
+.progress-bar.is-indeterminate .progress-track {
+    background-color: var(--color-bg-secondary);
+}
+
+.progress-bar.is-indeterminate .progress-fill {
+    position: absolute;
+    left: -40%;
+    width: 40%;
+    animation: progress-indeterminate 1.2s ease-in-out infinite;
+    transition: none;
+}
+
+@keyframes progress-indeterminate {
+    0% {
+        left: -40%;
+        width: 40%;
+    }
+    50% {
+        left: 20%;
+        width: 60%;
+    }
+    100% {
+        left: 100%;
+        width: 40%;
+    }
 }
 
 /* Loading Spinner */
@@ -1052,6 +1138,18 @@ textarea:focus-visible {
     margin-top: var(--space-md);
     color: var(--color-text-secondary);
     font-size: var(--font-size-base);
+}
+
+.loading-detail {
+    margin-top: var(--space-xs);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+.loading-meta {
+    margin-top: var(--space-sm);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
 }
 
 /* Error Message */
@@ -1113,6 +1211,8 @@ textarea:focus-visible {
     padding: var(--space-lg);
     background: var(--color-bg-primary);
     transition: all var(--transition-base);
+    min-width: 0;
+    word-break: break-word;
 }
 
 .template-card:hover {
@@ -1997,37 +2097,306 @@ textarea:focus-visible {
     }
 }
 
+/* Template Filter Section */
+.template-filter-section {
+    display: flex;
+    gap: var(--space-md);
+    margin-bottom: var(--space-xl);
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+
+.template-search-container {
+    flex: 1;
+    min-width: 200px;
+}
+
+.template-search-input {
+    width: 100%;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-base);
+    transition: border-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+.template-search-input:focus {
+    outline: none;
+    border-color: var(--color-border-focus);
+    box-shadow: var(--shadow-focus);
+}
+
+.template-filter-container {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+}
+
+.template-filter-label {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-primary);
+}
+
+.template-filter-select {
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+    background-color: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    transition: border-color var(--transition-base);
+}
+
+.template-filter-select:focus {
+    outline: none;
+    border-color: var(--color-border-focus);
+    box-shadow: var(--shadow-focus);
+}
+
+@media (max-width: 640px) {
+    .template-filter-section {
+        flex-direction: column;
+        gap: var(--space-sm);
+    }
+
+    .template-search-input,
+    .template-filter-select {
+        width: 100%;
+    }
+}
+
+/* Step Indicator Component */
+.step-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: var(--space-2xl);
+    gap: var(--space-md);
+    flex-wrap: wrap;
+}
+
+.step-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-sm);
+    position: relative;
+}
+
+.step-button {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.step-circle {
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-full);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: var(--font-weight-semibold);
+    font-size: var(--font-size-lg);
+    border: 2px solid var(--color-border);
+    background: var(--color-bg-primary);
+    color: var(--color-text-secondary);
+    transition: all var(--transition-base);
+}
+
+.step-item.active .step-circle {
+    border-color: var(--color-primary);
+    background: var(--primary-50);
+    color: var(--color-primary);
+}
+
+.step-item.completed .step-circle {
+    border-color: var(--color-success);
+    background: var(--color-success);
+    color: var(--color-text-inverse);
+}
+
+.step-button:focus-visible .step-circle {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+.step-label {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-secondary);
+    text-align: center;
+    max-width: 80px;
+    word-break: break-word;
+}
+
+.step-item.active .step-label {
+    color: var(--color-primary);
+    font-weight: var(--font-weight-semibold);
+}
+
+.step-item.completed .step-label {
+    color: var(--color-text-primary);
+}
+
+.step-connector {
+    width: 2rem;
+    height: 2px;
+    background: var(--color-border);
+    transition: all var(--transition-base);
+}
+
+.step-connector.completed {
+    background: var(--color-success);
+}
+
+/* Mobile step indicator */
+@media (max-width: 640px) {
+    .step-indicator {
+        margin-bottom: var(--space-xl);
+        gap: var(--space-sm);
+    }
+
+    .step-circle {
+        width: 2.5rem;
+        height: 2.5rem;
+        font-size: var(--font-size-base);
+    }
+
+    .step-label {
+        max-width: 60px;
+        font-size: var(--font-size-xs);
+    }
+
+    .step-connector {
+        width: 1rem;
+    }
+}
+
 /* Reduced Motion Preference */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
-        animation-duration: 0.01ms !important;
+        animation-duration: 0.001ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
     }
 
     .spinner {
-        animation: none;
+        animation: none !important;
         border-top-color: var(--color-primary);
+    }
+
+    .btn-loading::after {
+        animation: none !important;
+        border-top-color: currentColor;
+    }
+
+    .toast,
+    .confirmation-overlay,
+    .confirmation-dialog,
+    .search-modal,
+    .search-modal-item,
+    .template-card,
+    .btn,
+    .form-control {
+        transition: none !important;
     }
 }
 
 /* High Contrast Mode */
 @media (prefers-contrast: high) {
+    :root {
+        --color-border: #000000;
+        --color-border-focus: #000000;
+        --color-text-primary: #000000;
+        --color-text-secondary: #1f2937;
+        --color-bg-primary: #ffffff;
+        --color-bg-secondary: #f5f5f5;
+    }
+
     .btn,
     .form-control,
     .template-card,
     .search-modal,
-    .checkbox-item {
+    .checkbox-item,
+    .toast,
+    .confirmation-dialog {
         border-width: 2px;
+        box-shadow: none;
+    }
+
+    .toast {
+        background: #ffffff;
+        border-color: #000000;
     }
 
     .btn:focus-visible,
-    .form-control:focus {
-        outline-width: 3px;
+    .form-control:focus,
+    .search-modal-input:focus,
+    .confirmation-dialog:focus {
+        outline: 3px solid #000000;
         outline-offset: 3px;
+        box-shadow: none;
     }
+
+    .toast-close,
+    .search-modal-close {
+        color: var(--color-text-primary);
+    }
+}
+
+/* Empty State Component */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: var(--space-2xl) var(--space-xl);
+    gap: var(--space-lg);
+    color: var(--color-text-secondary);
+    min-height: 300px;
+}
+
+.empty-state-icon {
+    font-size: 3rem;
+    line-height: 1;
+    opacity: 0.6;
+}
+
+.empty-state-title {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-primary);
+    margin: 0;
+}
+
+.empty-state-description {
+    font-size: var(--font-size-base);
+    color: var(--color-text-secondary);
+    margin: 0;
+    max-width: 400px;
+}
+
+.empty-state-error {
+    color: var(--color-error);
+}
+
+.empty-state-error .empty-state-icon {
+    color: var(--color-error);
+}
+
+.empty-state-error .empty-state-title {
+    color: var(--color-error);
 }
 
 /* Draft Indicator */
@@ -2069,4 +2438,203 @@ textarea:focus-visible {
         width: 100%;
         justify-content: space-between;
     }
+}
+
+/* Animations & Micro-interactions */
+
+/* Button Hover & Click Effects */
+.btn:not(:disabled) {
+    position: relative;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        box-shadow: 0 10px 20px rgba(37, 99, 235, 0.2);
+    }
+
+    .btn-success:hover:not(:disabled) {
+        box-shadow: 0 10px 20px rgba(34, 197, 94, 0.2);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+        box-shadow: 0 10px 20px rgba(239, 68, 68, 0.2);
+    }
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+/* Form Input Focus Glow */
+.form-control:focus,
+.form-group input[type='text']:focus,
+.form-group select:focus {
+    animation: glow-pulse 0.5s ease-out;
+}
+
+@keyframes glow-pulse {
+    from {
+        box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+    }
+    to {
+        box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+    }
+}
+
+/* Template Card Hover Effects */
+.template-card {
+    position: relative;
+    overflow: hidden;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .template-card:hover {
+        transform: translateY(-4px);
+    }
+
+    .template-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(
+            90deg,
+            transparent,
+            rgba(255, 255, 255, 0.1),
+            transparent
+        );
+        transition: left 0.5s ease;
+        pointer-events: none;
+    }
+
+    .template-card:hover::before {
+        left: 100%;
+    }
+}
+
+/* Checkbox/Radio Interactive Effects */
+.checkbox-item {
+    position: relative;
+}
+
+.checkbox-item input[type='checkbox']:checked + label {
+    color: var(--color-primary);
+    font-weight: var(--font-weight-medium);
+}
+
+/* List Item Animations */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.template-list > * {
+    animation: fadeInUp 0.3s ease-out;
+}
+
+.template-list > *:nth-child(2) {
+    animation-delay: 0.05s;
+}
+
+.template-list > *:nth-child(3) {
+    animation-delay: 0.1s;
+}
+
+.template-list > *:nth-child(4) {
+    animation-delay: 0.15s;
+}
+
+.template-list > *:nth-child(5) {
+    animation-delay: 0.2s;
+}
+
+/* Toast Appearance Animation */
+@keyframes slideInFromRight {
+    from {
+        opacity: 0;
+        transform: translateX(100%);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.toast-show {
+    animation: slideInFromRight 0.3s ease-out;
+}
+
+/* Modal Dialog Animations */
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.confirmation-show .confirmation-dialog {
+    animation: slideDown 0.3s ease-out;
+}
+
+.search-modal {
+    animation: slideDown 0.3s ease-out;
+}
+
+/* Step Indicator Active State Animation */
+@keyframes pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+    }
+    50% {
+        box-shadow: 0 0 0 8px rgba(59, 130, 246, 0);
+    }
+}
+
+.step-item.active .step-circle {
+    animation: pulse 2s infinite;
+}
+
+/* Progress Bar Fill Animation */
+@keyframes fillProgress {
+    from {
+        width: 0%;
+    }
+    to {
+        width: 100%;
+    }
+}
+
+.progress-fill {
+    animation: fillProgress 1s ease-out forwards;
+}
+
+/* Fade In Animation for Content */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.step-container {
+    animation: fadeIn 0.3s ease-out;
 }

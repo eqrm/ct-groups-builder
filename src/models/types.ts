@@ -209,12 +209,20 @@ export interface FormData {
     templateId?: string;  // Optional template identifier
 }
 
+export interface ProgressStatus {
+    value: number; // 0-100
+    message: string;
+    isIndeterminate?: boolean;
+    estimateText?: string;
+}
+
 export interface AppState {
     currentStep: 0 | 0.5 | 1 | 2;
     formData: FormData;
     createdGroupId: number | null;
     isLoading: boolean;
     error: string | null;
+    progress?: ProgressStatus;
     selectedTemplate?: GroupTemplate;  // Template selected by user
     templates?: GroupTemplate[];  // Available templates
     isEditingTemplate?: boolean;  // Whether in template editor mode

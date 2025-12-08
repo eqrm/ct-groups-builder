@@ -2,7 +2,7 @@
  * Main Application Component - Groups Builder
  */
 
-import type { AppState, FormData, Campus, AgeGroup, GroupTemplate, GroupType, GroupDbField } from '../models/types';
+import type { AppState, FormData, Campus, AgeGroup, GroupTemplate, GroupType, GroupDbField, ProgressStatus } from '../models/types';
 import { MasterDataService } from '../services/MasterDataService';
 import { GroupCreationOrchestrator } from '../services/GroupCreationOrchestrator';
 import { TemplateStore } from '../services/TemplateStore';
@@ -11,6 +11,7 @@ import { Step2Confirmation } from './Step2Confirmation';
 import { LoadingSpinner } from './LoadingSpinner';
 import { TemplateSelection } from './TemplateSelection';
 import { TemplateEditor } from './TemplateEditor';
+import { ProgressBar } from './ProgressBar';
 import { GROUP_CONFIG } from '../config/constants';
 import { GroupFieldsService } from '../services/GroupFieldsService';
 
@@ -44,6 +45,7 @@ export class GroupsBuilderApp {
             createdGroupId: null,
             isLoading: true,
             error: null,
+            progress: undefined,
             templates: [],
             isEditingTemplate: false,
         };
@@ -144,6 +146,7 @@ export class GroupsBuilderApp {
     private async handleSaveTemplate(template: GroupTemplate): Promise<void> {
         this.state.isLoading = true;
         this.state.error = null;
+        this.state.progress = undefined;
         this.render();
 
         try {
@@ -172,6 +175,7 @@ export class GroupsBuilderApp {
     private async handleDeleteTemplate(templateId: string): Promise<void> {
         this.state.isLoading = true;
         this.state.error = null;
+        this.state.progress = undefined;
         this.render();
 
         try {
@@ -195,21 +199,34 @@ export class GroupsBuilderApp {
     private async handleFormSubmit(formData: FormData): Promise<void> {
         this.state.isLoading = true;
         this.state.error = null;
+        this.state.progress = {
+            value: 5,
+            message: 'Starte Gruppenerstellung...',
+            estimateText: 'Ca. 10 Sekunden',
+        };
         this.render();
+
+        const handleProgress = (progress: ProgressStatus): void => {
+            this.state.progress = progress;
+            this.render();
+        };
 
         try {
             const createdGroup = await GroupCreationOrchestrator.createGroupWithAllSettings(
                 formData,
-                this.state.selectedTemplate
+                this.state.selectedTemplate,
+                handleProgress
             );
 
             this.state.formData = formData;
             this.state.createdGroupId = createdGroup.id;
             this.state.currentStep = 2;
             this.state.isLoading = false;
+            this.state.progress = undefined;
             this.render();
         } catch (error) {
             this.state.isLoading = false;
+            this.state.progress = undefined;
             this.state.error =
                 error instanceof Error
                     ? error.message
@@ -237,6 +254,7 @@ export class GroupsBuilderApp {
             createdGroupId: null,
             isLoading: false,
             error: null,
+            progress: undefined,
             templates: this.state.templates,
             isEditingTemplate: false,
         };
@@ -283,18 +301,50 @@ export class GroupsBuilderApp {
 
         // Content based on state
         if (this.state.isLoading) {
-            const loadingMessage = 
-                this.state.currentStep === 0 ? 'Lade Daten...' :
-                this.state.currentStep === 1 ? 'Lade Formular...' :
-                this.state.currentStep === 2 ? 'Gruppe wird erstellt... Dies kann einen Moment dauern.' :
-                'Wird geladen...';
+            const progressState = this.state.progress;
+            const loadingMessage = progressState
+                ? 'Gruppe wird erstellt...'
+                : this.state.currentStep === 0
+                    ? 'Lade Daten...'
+                    : this.state.currentStep === 1
+                        ? 'Lade Formular...'
+                        : this.state.currentStep === 2
+                            ? 'Gruppe wird erstellt... Dies kann einen Moment dauern.'
+                            : 'Wird geladen...';
 
-            const loading = new LoadingSpinner(loadingMessage);
+            const loadingDetail = progressState?.message || null;
+
+            const loading = new LoadingSpinner(loadingMessage, loadingDetail || undefined);
             const loadingContainer = document.createElement('div');
             loadingContainer.setAttribute('role', 'region');
             loadingContainer.setAttribute('aria-label', 'Laden');
             loadingContainer.setAttribute('aria-busy', 'true');
             loadingContainer.appendChild(loading.render());
+
+            if (progressState) {
+                const progressBar = new ProgressBar({
+                    value: progressState.value,
+                    indeterminate: progressState.isIndeterminate,
+                    variant: 'primary',
+                    size: 'md',
+                    label: 'Fortschritt der Gruppenerstellung',
+                });
+                const progressElement = progressBar.render();
+
+                if (progressState.isIndeterminate) {
+                    progressBar.setIndeterminate(true);
+                }
+
+                progressElement.classList.add('mt-sm');
+                loadingContainer.appendChild(progressElement);
+
+                if (progressState.estimateText) {
+                    const meta = document.createElement('p');
+                    meta.className = 'loading-meta';
+                    meta.textContent = progressState.estimateText;
+                    loadingContainer.appendChild(meta);
+                }
+            }
             mainContent.appendChild(loadingContainer);
         } else if (this.state.currentStep === 0 && !this.state.isEditingTemplate) {
             const stepContainer = document.createElement('div');

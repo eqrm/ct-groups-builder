@@ -291,7 +291,7 @@
 
 ### 3.3 Color Contrast & Visual Accessibility
 
-- [ ] **Task 3.3.1** - Audit and fix color contrast issues
+- [x] **Task 3.3.1** - Audit and fix color contrast issues
   - Test all text colors against backgrounds using WCAG contrast checker
   - Ensure minimum 4.5:1 contrast for normal text (AA standard)
   - Ensure minimum 3:1 contrast for large text (18px+ or 14px+ bold)
@@ -299,19 +299,19 @@
   - Test button text on primary/success/error backgrounds
   - Test placeholder text contrast (often fails, use darker color)
 
-- [ ] **Task 3.3.2** - Add support for reduced motion preference
+- [x] **Task 3.3.2** - Add support for reduced motion preference
   - Add `@media (prefers-reduced-motion: reduce)` media query
   - Disable transitions and animations for users with reduced motion preference
   - Keep functional animations (loading spinners) but simplify
   - Test with browser setting enabled
 
-- [ ] **Task 3.3.3** - Add support for high contrast mode
+- [x] **Task 3.3.3** - Add support for high contrast mode
   - Add `@media (prefers-contrast: high)` media query
   - Increase border widths and weights in high contrast mode
   - Ensure focus indicators are more prominent
   - Test in Windows High Contrast Mode
 
-- [ ] **Task 3.3.4** - Ensure zoom accessibility
+- [x] **Task 3.3.4** - Ensure zoom accessibility
   - Test UI at 200% browser zoom
   - Ensure no horizontal scrolling at zoom levels up to 200%
   - Ensure all interactive elements remain accessible and usable

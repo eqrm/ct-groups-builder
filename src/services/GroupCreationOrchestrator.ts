@@ -5,7 +5,7 @@
 import { GroupsService } from './GroupsService';
 import { GROUP_CONFIG } from '../config/constants';
 import { MasterDataService } from './MasterDataService';
-import type { FormData, Group, GroupTemplate } from '../models/types';
+import type { FormData, Group, GroupTemplate, ProgressStatus } from '../models/types';
 
 export class GroupCreationOrchestrator {
     /**
@@ -14,10 +14,28 @@ export class GroupCreationOrchestrator {
      * @param template Optional template to use for group configuration
      * @returns Created group object
      */
-    static async createGroupWithAllSettings(formData: FormData, template?: GroupTemplate): Promise<Group> {
+    static async createGroupWithAllSettings(
+        formData: FormData,
+        template?: GroupTemplate,
+        onProgress?: (progress: ProgressStatus) => void
+    ): Promise<Group> {
         let createdGroup: Group | null = null;
 
+        const reportProgress = (value: number, message: string, extra?: Partial<ProgressStatus>): void => {
+            if (!onProgress) return;
+            onProgress({
+                value,
+                message,
+                isIndeterminate: false,
+                ...extra,
+            });
+        };
+
         try {
+            reportProgress(5, 'Starte Gruppenerstellung...', {
+                estimateText: 'Ca. 10 Sekunden',
+            });
+
             // Apply naming scheme from template if available
             let groupName = formData.groupName;
             if (template?.namingScheme) {
@@ -81,6 +99,9 @@ export class GroupCreationOrchestrator {
             }
 
             console.log('Group created with ID:', createdGroup.id);
+            reportProgress(25, 'Gruppe erstellt. Übernehme Einstellungen...', {
+                estimateText: 'Ca. 8 Sekunden',
+            });
 
             // Step 2: Update group settings and communities
             console.log('Updating group settings and communities...');
@@ -95,6 +116,10 @@ export class GroupCreationOrchestrator {
                 id_meeting_rhythmus: meetingRhythmId ?? null,
                 settings,
                 signupConditions,
+            });
+
+            reportProgress(40, 'Einstellungen gespeichert. Füge Leiter hinzu...', {
+                estimateText: 'Ca. 6 Sekunden',
             });
 
             // Step 3: Add leader
@@ -145,6 +170,10 @@ export class GroupCreationOrchestrator {
                 console.warn('Failed to add Ronnie Report:', error);
             }
 
+            reportProgress(60, 'Leiter und Standardmitglieder hinzugefügt. Setze Beziehungen...', {
+                estimateText: 'Ca. 4 Sekunden',
+            });
+
             // Step 7: Set parent group (eGroups or from template)
             console.log('Setting parent group...');
             await GroupsService.setParentGroup(createdGroup.id, parentGroupId);
@@ -164,7 +193,14 @@ export class GroupCreationOrchestrator {
                 throw new Error(`Eltern-Zuordnung fehlgeschlagen für Gruppen: ${parentFailures.join(', ')}`);
             }
 
+            reportProgress(85, 'Gruppenbeziehungen konfiguriert. Schließe ab...', {
+                estimateText: 'Ca. 2 Sekunden',
+            });
+
             console.log('Group creation completed successfully!');
+            reportProgress(100, 'Gruppenerstellung abgeschlossen.', {
+                estimateText: 'Fertig',
+            });
             return createdGroup;
         } catch (error) {
             console.error('Error in group creation workflow:', error);

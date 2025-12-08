@@ -1,5 +1,6 @@
 import type { SearchResult } from '../services/SearchService';
 import { setupFocusTrap, type FocusTrapInstance } from '../utils/focus-trap';
+import { EmptyState } from './EmptyState';
 
 interface SearchModalOptions {
     title: string;
@@ -176,10 +177,21 @@ export class SearchModal {
         this.resultsEl.innerHTML = '';
 
         if (!this.results.length) {
-            const empty = document.createElement('div');
-            empty.className = 'search-modal-empty';
-            empty.textContent = this.currentQuery.length < 2 ? 'Bitte mindestens 2 Zeichen eingeben.' : 'Keine Ergebnisse gefunden.';
-            this.resultsEl.appendChild(empty);
+            let emptyState;
+            if (this.currentQuery.length < 2) {
+                emptyState = new EmptyState({
+                    icon: '🔍',
+                    title: 'Suchanfrage zu kurz',
+                    description: 'Bitte mindestens 2 Zeichen eingeben',
+                });
+            } else {
+                emptyState = new EmptyState({
+                    icon: '😔',
+                    title: 'Keine Ergebnisse',
+                    description: 'Versuchen Sie einen anderen Suchbegriff',
+                });
+            }
+            this.resultsEl.appendChild(emptyState.render());
             return;
         }
 

@@ -4,6 +4,7 @@
 
 import type { GroupTemplate, Campus, AgeGroup } from '../models/types';
 import { getConfirmationDialog } from './ConfirmationDialog';
+import { EmptyState } from './EmptyState';
 import { toast } from '../main';
 
 export class TemplateSelection {
@@ -15,6 +16,9 @@ export class TemplateSelection {
     private onCreateTemplate: () => void;
     private onEditTemplate?: (template: GroupTemplate) => void;
     private onDeleteTemplate?: (templateId: string) => void;
+    private searchQuery: string = '';
+    private selectedCampusFilter: number | null = null;
+    private campuses: Campus[];
 
     constructor(
         templates: GroupTemplate[],
@@ -27,6 +31,7 @@ export class TemplateSelection {
         onDeleteTemplate?: (templateId: string) => void
     ) {
         this.templates = templates;
+        this.campuses = campuses;
         this.campusLookup = campuses.reduce<Record<number, string>>((acc, campus) => {
             acc[campus.id] = campus.name;
             return acc;
@@ -42,6 +47,25 @@ export class TemplateSelection {
         this.onDeleteTemplate = onDeleteTemplate;
     }
 
+    private getFilteredTemplates(): GroupTemplate[] {
+        return this.templates.filter((template) => {
+            // Search filter
+            if (this.searchQuery) {
+                const query = this.searchQuery.toLowerCase();
+                const nameMatch = template.name.toLowerCase().includes(query);
+                const descMatch = template.description?.toLowerCase().includes(query) || false;
+                if (!nameMatch && !descMatch) return false;
+            }
+
+            // Campus filter
+            if (this.selectedCampusFilter !== null && template.campusId !== this.selectedCampusFilter) {
+                return false;
+            }
+
+            return true;
+        });
+    }
+
     render(): HTMLElement {
         const container = document.createElement('div');
         container.className = 'template-selection';
@@ -55,24 +79,42 @@ export class TemplateSelection {
         `;
         container.appendChild(header);
 
-        // Templates List
+        // Search and filter section
         if (this.templates.length > 0) {
+            const filterSection = this.createFilterSection();
+            container.appendChild(filterSection);
+        }
+
+        // Templates List
+        const filteredTemplates = this.getFilteredTemplates();
+        if (filteredTemplates.length > 0) {
             const templatesList = document.createElement('div');
             templatesList.className = 'template-list';
 
-            this.templates.forEach((template) => {
+            filteredTemplates.forEach((template) => {
                 const card = this.createTemplateCard(template);
                 templatesList.appendChild(card);
             });
 
             container.appendChild(templatesList);
+        } else if (this.templates.length > 0) {
+            // Show no results message when filters eliminate all templates
+            const emptyState = new EmptyState({
+                icon: '🔍',
+                title: 'Keine Vorlagen gefunden',
+                description: 'Keine Vorlage entspricht Ihren Suchkriterien',
+            });
+            container.appendChild(emptyState.render());
         } else {
-            const emptyState = document.createElement('div');
-            emptyState.className = 'template-empty-state';
-            emptyState.innerHTML = `
-                <p>Keine Vorlagen verfügbar. Erstellen Sie eine neue Vorlage, indem Sie eine Gruppe von Grund auf erstellen und die Einstellungen speichern.</p>
-            `;
-            container.appendChild(emptyState);
+            // Show empty state when no templates at all
+            const emptyState = new EmptyState({
+                icon: '📋',
+                title: 'Keine Vorlagen verfügbar',
+                description: 'Erstellen Sie Ihre erste Vorlage, um schneller Gruppen anzulegen',
+                actionLabel: 'Neue Vorlage erstellen',
+                onAction: () => this.onCreateTemplate(),
+            });
+            container.appendChild(emptyState.render());
         }
 
         // Create from Scratch Button
@@ -89,11 +131,88 @@ export class TemplateSelection {
         newTemplateButton.textContent = 'Neue Vorlage erstellen';
         newTemplateButton.addEventListener('click', () => this.onCreateTemplate());
 
+        const importButton = document.createElement('button');
+        importButton.className = 'btn btn-outline-secondary';
+        importButton.textContent = 'Vorlage importieren';
+        importButton.addEventListener('click', () => this.showImportDialog());
+
         buttonContainer.appendChild(createButton);
         buttonContainer.appendChild(newTemplateButton);
+        buttonContainer.appendChild(importButton);
         container.appendChild(buttonContainer);
 
         return container;
+    }
+
+    private createFilterSection(): HTMLElement {
+        const section = document.createElement('div');
+        section.className = 'template-filter-section';
+
+        const searchContainer = document.createElement('div');
+        searchContainer.className = 'template-search-container';
+
+        const searchInput = document.createElement('input');
+        searchInput.type = 'search';
+        searchInput.className = 'template-search-input';
+        searchInput.placeholder = 'Nach Vorlage suchen...';
+        searchInput.value = this.searchQuery;
+        searchInput.setAttribute('aria-label', 'Vorlagen durchsuchen');
+
+        searchInput.addEventListener('input', (e) => {
+            this.searchQuery = (e.target as HTMLInputElement).value;
+            this.updateTemplateDisplay(this.render());
+        });
+
+        searchContainer.appendChild(searchInput);
+
+        // Campus filter
+        const campusFilterContainer = document.createElement('div');
+        campusFilterContainer.className = 'template-filter-container';
+
+        const campusLabel = document.createElement('label');
+        campusLabel.className = 'template-filter-label';
+        campusLabel.textContent = 'Campus:';
+        campusLabel.setAttribute('for', 'campus-filter-select');
+
+        const campusSelect = document.createElement('select');
+        campusSelect.id = 'campus-filter-select';
+        campusSelect.className = 'template-filter-select';
+
+        const allOption = document.createElement('option');
+        allOption.value = '';
+        allOption.textContent = 'Alle Campus';
+        campusSelect.appendChild(allOption);
+
+        this.campuses.forEach((campus) => {
+            const option = document.createElement('option');
+            option.value = String(campus.id);
+            option.textContent = campus.name;
+            if (this.selectedCampusFilter === campus.id) {
+                option.selected = true;
+            }
+            campusSelect.appendChild(option);
+        });
+
+        campusSelect.addEventListener('change', (e) => {
+            const value = (e.target as HTMLSelectElement).value;
+            this.selectedCampusFilter = value ? parseInt(value, 10) : null;
+            this.updateTemplateDisplay(this.render());
+        });
+
+        campusFilterContainer.appendChild(campusLabel);
+        campusFilterContainer.appendChild(campusSelect);
+
+        section.appendChild(searchContainer);
+        section.appendChild(campusFilterContainer);
+
+        return section;
+    }
+
+    private updateTemplateDisplay(newContainer: HTMLElement): void {
+        const parent = document.querySelector('.template-selection');
+        if (parent) {
+            parent.replaceWith(newContainer);
+        }
     }
 
     private createTemplateCard(template: GroupTemplate): HTMLElement {
@@ -167,16 +286,36 @@ export class TemplateSelection {
 
         if (this.onEditTemplate) {
             const editButton = document.createElement('button');
-            editButton.className = 'btn btn-secondary';
+            editButton.className = 'btn btn-secondary btn-sm';
             editButton.textContent = 'Bearbeiten';
             editButton.setAttribute('aria-label', `Vorlage "${template.name}" bearbeiten`);
             editButton.addEventListener('click', () => this.onEditTemplate!(template));
             buttons.appendChild(editButton);
         }
 
+        // Duplicate button
+        const duplicateButton = document.createElement('button');
+        duplicateButton.className = 'btn btn-secondary btn-sm';
+        duplicateButton.textContent = 'Duplizieren';
+        duplicateButton.setAttribute('aria-label', `Vorlage "${template.name}" duplizieren`);
+        duplicateButton.addEventListener('click', () => {
+            this.duplicateTemplate(template);
+        });
+        buttons.appendChild(duplicateButton);
+
+        // Export button
+        const exportButton = document.createElement('button');
+        exportButton.className = 'btn btn-outline-secondary btn-sm';
+        exportButton.textContent = 'Exportieren';
+        exportButton.setAttribute('aria-label', `Vorlage "${template.name}" exportieren`);
+        exportButton.addEventListener('click', () => {
+            this.exportTemplate(template);
+        });
+        buttons.appendChild(exportButton);
+
         if (this.onDeleteTemplate && template.id) {
             const deleteButton = document.createElement('button');
-            deleteButton.className = 'btn btn-danger';
+            deleteButton.className = 'btn btn-danger btn-sm';
             deleteButton.textContent = 'Löschen';
             deleteButton.setAttribute('aria-label', `Vorlage "${template.name}" löschen`);
             deleteButton.addEventListener('click', async () => {
@@ -198,6 +337,74 @@ export class TemplateSelection {
         card.appendChild(buttons);
 
         return card;
+    }
+
+    private duplicateTemplate(template: GroupTemplate): void {
+        const newTemplate: GroupTemplate = {
+            ...template,
+            id: `${template.id}-copy-${Date.now()}`,
+            name: `Kopie von ${template.name}`,
+        };
+        
+        // Trigger template creation with duplicated data
+        if (this.onEditTemplate) {
+            this.onEditTemplate(newTemplate);
+        }
+        
+        toast.showSuccess(`Vorlage "${template.name}" erfolgreich dupliziert`);
+    }
+
+    private exportTemplate(template: GroupTemplate): void {
+        const dataStr = JSON.stringify(template, null, 2);
+        const dataBlob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(dataBlob);
+        
+        const link = document.createElement('a');
+        link.href = url;
+        const timestamp = new Date().toISOString().split('T')[0];
+        link.download = `template-${template.name.replace(/\s+/g, '-')}-${timestamp}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        
+        toast.showSuccess(`Vorlage "${template.name}" erfolgreich exportiert`);
+    }
+
+    private showImportDialog(): void {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json';
+        input.addEventListener('change', (e) => {
+            const file = (e.target as HTMLInputElement).files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const content = event.target?.result as string;
+                    const importedTemplate = JSON.parse(content) as GroupTemplate;
+                    
+                    // Validate template structure
+                    if (!importedTemplate.name || !importedTemplate.campusId) {
+                        toast.showError('Ungültige Vorlagendatei: Name und Campus erforderlich');
+                        return;
+                    }
+
+                    // Generate new ID for imported template
+                    importedTemplate.id = `imported-${Date.now()}`;
+                    
+                    // Let parent handle the imported template
+                    this.onEditTemplate?.(importedTemplate);
+                    toast.showSuccess(`Vorlage "${importedTemplate.name}" erfolgreich importiert`);
+                } catch (error) {
+                    toast.showError('Fehler beim Importieren der Vorlage: Ungültiges JSON-Format');
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        input.click();
     }
 
     private formatAgeGroups(ageGroupIds: number[]): string {

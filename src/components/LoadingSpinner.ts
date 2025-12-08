@@ -4,9 +4,11 @@
 
 export class LoadingSpinner {
     private message: string;
+    private detail?: string;
 
-    constructor(message: string = 'Gruppe wird erstellt...') {
+    constructor(message: string = 'Gruppe wird erstellt...', detail?: string) {
         this.message = message;
+        this.detail = detail;
     }
 
     render(): HTMLElement {
@@ -19,6 +21,7 @@ export class LoadingSpinner {
         container.innerHTML = `
             <div class="spinner" aria-hidden="true"></div>
             <p class="loading-text">${this.message}</p>
+            ${this.detail ? `<p class="loading-detail">${this.detail}</p>` : ''}
         `;
 
         return container;
