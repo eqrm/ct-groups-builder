@@ -2638,3 +2638,67 @@ textarea::placeholder {
 .step-container {
     animation: fadeIn 0.3s ease-out;
 }
+
+/* Name Preview Component */
+.name-preview {
+    margin-top: 0.75rem;
+    padding: 1rem;
+    background-color: var(--primary-50);
+    border: 1px solid var(--primary-200);
+    border-radius: 0.5rem;
+}
+
+.name-preview-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--secondary-700);
+    margin-bottom: 0.5rem;
+}
+
+.name-preview-value {
+    font-size: 1rem;
+    color: var(--secondary-900);
+    line-height: 1.5;
+}
+
+.name-preview-value.loading {
+    color: var(--secondary-500);
+    font-style: italic;
+}
+
+.name-preview-value.partial {
+    color: var(--warning-700);
+}
+
+.name-preview-value.resolved {
+    color: var(--success-700);
+    font-weight: 500;
+}
+
+.name-preview-value.error {
+    color: var(--error-700);
+}
+
+.name-preview-value .preview-text {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.name-preview-value .preview-hint {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--secondary-500);
+    font-style: italic;
+}
+
+.name-preview-value .error-message {
+    padding: 0.5rem;
+    background-color: var(--error-50);
+    border-left: 3px solid var(--error-500);
+    margin-bottom: 0.5rem;
+}
+
+.name-preview-value .error-message:last-child {
+    margin-bottom: 0;
+}
