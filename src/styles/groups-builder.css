@@ -3142,3 +3142,217 @@ textarea::placeholder {
     }
 }
 
+/* Request Detail Component */
+.request-detail-container {
+    padding: 1.5rem;
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.request-detail-header {
+    margin-bottom: 2rem;
+}
+
+.btn-back {
+    background: none;
+    border: none;
+    color: var(--primary-600);
+    font-size: 0.875rem;
+    cursor: pointer;
+    padding: 0.5rem 0;
+    margin-bottom: 1rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.btn-back:hover {
+    color: var(--primary-700);
+    text-decoration: underline;
+}
+
+.header-info {
+    background-color: var(--secondary-50);
+    padding: 1.5rem;
+    border-radius: 0.5rem;
+}
+
+.header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+.header-top h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--secondary-900);
+    margin: 0;
+}
+
+.header-meta {
+    display: flex;
+    gap: 1.5rem;
+    font-size: 0.875rem;
+    color: var(--secondary-600);
+}
+
+/* Request Sections */
+.request-section {
+    background-color: white;
+    border: 1px solid var(--secondary-200);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.request-section h3 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--secondary-900);
+    margin: 0 0 1rem 0;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--secondary-200);
+}
+
+.section-content {
+    color: var(--secondary-900);
+}
+
+.requester-link {
+    color: var(--primary-600);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.requester-link:hover {
+    color: var(--primary-700);
+    text-decoration: underline;
+}
+
+.info-row {
+    display: flex;
+    gap: 1rem;
+    padding: 0.5rem 0;
+}
+
+.info-row .label {
+    font-weight: 600;
+    color: var(--secondary-700);
+    min-width: 120px;
+}
+
+.info-row .value {
+    color: var(--secondary-900);
+}
+
+/* Field Display */
+.fields-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.field-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem;
+    background-color: var(--secondary-50);
+    border-radius: 0.375rem;
+    gap: 1rem;
+}
+
+.field-row.runtime-field {
+    background-color: var(--primary-50);
+    border-left: 3px solid var(--primary-500);
+}
+
+.field-row.template-field {
+    background-color: var(--secondary-50);
+    border-left: 3px solid var(--secondary-400);
+}
+
+.field-label {
+    font-weight: 600;
+    color: var(--secondary-700);
+    flex-shrink: 0;
+}
+
+.field-value {
+    flex-grow: 1;
+    color: var(--secondary-900);
+}
+
+.field-badge {
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    background-color: var(--secondary-100);
+    color: var(--secondary-700);
+}
+
+.runtime-field .field-badge {
+    background-color: var(--primary-100);
+    color: var(--primary-700);
+}
+
+/* Request Actions */
+.request-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: flex-end;
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 2px solid var(--secondary-200);
+}
+
+/* Edit Mode Form */
+.edit-fields-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.edit-fields-form .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.edit-fields-form label {
+    font-weight: 600;
+    color: var(--secondary-700);
+    font-size: 0.875rem;
+}
+
+/* Responsive Request Detail */
+@media (max-width: 768px) {
+    .request-detail-container {
+        padding: 1rem;
+    }
+
+    .header-meta {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .field-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .request-actions {
+        flex-direction: column;
+    }
+
+    .request-actions .btn {
+        width: 100%;
+    }
+}
+
