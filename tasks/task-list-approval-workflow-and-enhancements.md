@@ -173,13 +173,13 @@
 
 ### Data Layer - Variable Naming System
 
-- [ ] **T007: Variable Name Parser**
-  - [ ] Create `src/utils/NameVariableParser.ts`
-  - [ ] Implement `parseVariables(template: string): VariableMatch[]`
+- [x] **T007: Variable Name Parser**
+  - [x] Create `src/utils/NameVariableParser.ts`
+  - [x] Implement `parseVariables(template: string): VariableMatch[]`
     - Use regex: `/\{(first|last)\.name\.role\.(\d+)\}/g`
     - Extract all matches
     - Return array of objects: `{ fullMatch: string, nameType: 'first' | 'last', roleId: number }`
-  - [ ] Implement `resolveVariables(template: string, fixedMembers: FixedMember[]): Promise<string>`
+  - [x] Implement `resolveVariables(template: string, fixedMembers: FixedMember[]): Promise<string>`
     - Parse variables from template
     - For each variable:
       - Find matching member by `groupTypeRoleId`
@@ -188,21 +188,21 @@
       - Extract first or last name
       - Replace variable with name
     - Return fully resolved string
-  - [ ] Implement person data caching
+  - [x] Implement person data caching
     - Create in-memory cache: `Map<number, PersonData>`
     - Cache person lookups for session duration
     - Method: `getPersonName(personId: number): Promise<{ firstName: string, lastName: string }>`
-  - [ ] Handle edge cases
+  - [x] Handle edge cases
     - Variable with no matching role → replace with empty string
     - Role with no members → replace with empty string
-    - Person lookup fails → replace with placeholder "[Name]"
+    - Person lookup fails → replace with empty string
     - Invalid role ID → replace with empty string
-  - [ ] Add validation: if variable used for role, enforce max 1 member
+  - [x] Add validation: if variable used for role, enforce max 1 member
     - Method: `validateVariableConstraints(nameTemplate: string, fixedMembers: FixedMember[]): string[]`
     - Return array of error messages
     - Check if variable-referenced roles have ≤1 member
-  - [ ] Write unit tests for variable parsing
-  - [ ] Write integration tests for variable resolution
+  - [x] Write unit tests for variable parsing
+  - [x] Write integration tests for variable resolution
 
 - [ ] **T008: Name Preview Component**
   - [ ] Create `src/components/NamePreview.ts`
