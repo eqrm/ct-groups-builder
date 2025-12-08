@@ -252,15 +252,15 @@
     - Accessible form controls
   - [ ] Write tests for settings panel interactions
 
-- [ ] **T010: Request Creation Flow**
-  - [ ] Update `src/components/Step1Form.ts` to detect approval mode
+- [x] **T010: Request Creation Flow**
+  - [x] Update `src/components/Step1Form.ts` to detect approval mode
     - Inject `SettingsService` dependency
     - Check if approval workflow enabled on init
     - If enabled and user lacks group creation permission:
       - Change button text from "Next" to "Submit Request"
       - Hide fields that are template-only (not runtime)
       - Show message: "This will submit a request for approval"
-  - [ ] Create request submission handler
+  - [x] Create request submission handler
     - Validate all required runtime fields
     - Collect form data
     - Create request object with:
@@ -272,17 +272,17 @@
     - Show success message with request ID
     - Clear form
     - Return to template selection
-  - [ ] Add request confirmation step
+  - [x] Add request confirmation step
     - After clicking "Submit Request"
     - Show summary of request data
     - "Confirm" and "Go Back" buttons
     - On confirm, submit request
-  - [ ] Handle errors during submission
+  - [x] Handle errors during submission
     - Network errors
     - Permission errors
     - Validation errors
     - Display error toast with actionable message
-  - [ ] Update step indicator for request flow
+  - [x] Update step indicator for request flow
     - Step 1: Template Selection
     - Step 2: Request Form
     - Step 3: Confirmation (request submitted)

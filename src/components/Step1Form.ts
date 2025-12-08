@@ -10,18 +10,24 @@ import type {
     RuntimeField,
     GroupDbField,
     GroupFieldValue,
+    GroupRequest,
 } from '../models/types';
 import { GROUP_STATUS_OPTIONS } from '../config/constants';
 import { SearchService } from '../services/SearchService';
 import { SearchModal } from './SearchModal';
 import { FormValidator, ValidationUI } from '../utils/FormValidator';
 import { DraftStore } from '../services/DraftStore';
+import { SettingsService } from '../services/SettingsService';
+import { RequestStore } from '../services/RequestStore';
+import { toast } from '../utils/toast-instance';
+import { churchtoolsClient } from '@churchtools/churchtools-client';
 
 export class Step1Form {
     private formData: FormData;
     private campuses: Campus[];
     private ageGroups: AgeGroup[];
     private onSubmit: (formData: FormData) => void;
+    private onRequestSubmit?: (requestId: string) => void;
     private template?: GroupTemplate;
     private container: HTMLElement | null = null;
     private baseUrl?: string;
@@ -32,6 +38,10 @@ export class Step1Form {
     private autosaveTimer: number | null = null;
     private hasUnsavedChanges: boolean = false;
     private initialFormData: FormData;
+    private settingsService: SettingsService;
+    private requestStore: RequestStore;
+    private approvalWorkflowEnabled: boolean = false;
+    private currentUserId: number | null = null;
 
     constructor(
         formData: FormData,
@@ -40,24 +50,62 @@ export class Step1Form {
         onSubmit: (formData: FormData) => void,
         template?: GroupTemplate,
         baseUrl?: string,
-        groupDbFields: GroupDbField[] = []
+        groupDbFields: GroupDbField[] = [],
+        onRequestSubmit?: (requestId: string) => void
     ) {
         this.formData = { ...formData };
         this.campuses = campuses;
         this.ageGroups = ageGroups;
         this.onSubmit = onSubmit;
+        this.onRequestSubmit = onRequestSubmit;
         this.template = template;
         this.baseUrl = baseUrl;
         this.groupDbFields = groupDbFields;
         this.customFieldValues = { ...(formData.groupFields || template?.groupFields || {}) };
         this.formData.groupFields = this.customFieldValues;
         
-        // Initialize draft functionality
+        // Initialize services
         this.draftStore = new DraftStore();
+        this.settingsService = new SettingsService();
+        this.requestStore = new RequestStore();
         this.draftKey = 'group-creation-draft';
         this.initialFormData = { ...this.formData };
         
+        // Load approval workflow setting
+        this.loadApprovalWorkflowSetting();
+        
+        // Get current user ID
+        this.loadCurrentUserId();
+        
         // Check for existing draft
+        this.checkForDraft();
+    }
+
+    /**
+     * Load approval workflow setting
+     */
+    private async loadApprovalWorkflowSetting(): Promise<void> {
+        try {
+            const settings = await this.settingsService.getSettings();
+            this.approvalWorkflowEnabled = settings.approvalWorkflowEnabled;
+        } catch (error) {
+            console.error('Failed to load approval workflow setting:', error);
+            this.approvalWorkflowEnabled = false;
+        }
+    }
+
+    /**
+     * Load current user ID from ChurchTools
+     */
+    private async loadCurrentUserId(): Promise<void> {
+        try {
+            const response = await churchtoolsClient.get('/whoami') as { data: { id: number } };
+            this.currentUserId = response.data.id;
+        } catch (error) {
+            console.error('Failed to load current user:', error);
+            this.currentUserId = null;
+        }
+    }
         this.checkForDraft();
     }
 
@@ -341,12 +389,110 @@ export class Step1Form {
         );
     }
 
-    private handleSubmit(e: Event): void {
+    private async handleSubmit(e: Event): Promise<void> {
         e.preventDefault();
-        if (this.isFormValid()) {
+        if (!this.isFormValid()) {
+            return;
+        }
+
+        // Check if approval workflow is enabled
+        if (this.approvalWorkflowEnabled) {
+            await this.handleRequestSubmit();
+        } else {
+            // Direct group creation
             this.clearDraft();
             this.cleanup();
             this.onSubmit(this.formData);
+        }
+    }
+
+    /**
+     * Handle request submission for approval workflow
+     */
+    private async handleRequestSubmit(): Promise<void> {
+        if (!this.template) {
+            toast.showError('Vorlage ist erforderlich für die Anfrage-Übermittlung');
+            return;
+        }
+
+        if (!this.currentUserId) {
+            toast.showError('Benutzer-ID konnte nicht geladen werden');
+            return;
+        }
+
+        if (!this.template.groupTypeId) {
+            toast.showError('Gruppentyp ist in der Vorlage nicht definiert');
+            return;
+        }
+
+        try {
+            // Validate all required runtime fields
+            const requiredFields = this.template.requiredRuntimeFields || [];
+            const missingFields: string[] = [];
+
+            for (const field of requiredFields) {
+                if (field === 'groupName' && !this.formData.groupName) {
+                    missingFields.push('Gruppenname');
+                } else if (field === 'campusId' && !this.formData.campusId) {
+                    missingFields.push('Standort');
+                } else if (field === 'communityIds' && (!this.formData.communityIds || this.formData.communityIds.length === 0)) {
+                    missingFields.push('Altersgruppen');
+                } else if (field === 'leaderId' && !this.formData.leaderId) {
+                    missingFields.push('Leiter');
+                } else if (field === 'hubLeaderId' && !this.formData.hubLeaderId) {
+                    missingFields.push('Hub-Leiter');
+                }
+            }
+
+            if (missingFields.length > 0) {
+                toast.showError(`Bitte füllen Sie alle erforderlichen Felder aus: ${missingFields.join(', ')}`);
+                return;
+            }
+
+            // Get requester name
+            const whoami = await churchtoolsClient.get('/whoami') as { data: { firstName: string, lastName: string } };
+            const requesterName = `${whoami.data.firstName} ${whoami.data.lastName}`;
+
+            // Create request object
+            const request: Omit<GroupRequest, 'id' | 'createdAt'> = {
+                templateId: this.template.id || '',
+                groupTypeId: this.template.groupTypeId,
+                status: 'pending',
+                requesterId: this.currentUserId,
+                requesterName,
+                formData: {
+                    groupName: this.formData.groupName,
+                    campusId: this.formData.campusId,
+                    communityIds: this.formData.communityIds,
+                    leaderId: this.formData.leaderId,
+                    hubLeaderId: this.formData.hubLeaderId,
+                    targetGroupId: this.formData.targetGroupId,
+                    weekday: this.formData.weekday,
+                    meetingTime: this.formData.meetingTime,
+                    meetingRhythmId: this.formData.meetingRhythmId,
+                    groupStatusId: this.formData.groupStatusId,
+                    groupFields: this.formData.groupFields,
+                },
+                templateSnapshot: this.template,
+            };
+
+            // Submit request
+            const createdRequest = await this.requestStore.createRequest(request);
+
+            // Clear draft and cleanup
+            this.clearDraft();
+            this.cleanup();
+
+            // Show success message
+            toast.showSuccess('Anfrage erfolgreich übermittelt und wartet auf Genehmigung');
+
+            // Call onRequestSubmit callback if provided
+            if (this.onRequestSubmit) {
+                this.onRequestSubmit(createdRequest.id);
+            }
+        } catch (error) {
+            console.error('Failed to submit request:', error);
+            toast.showError('Fehler beim Übermitteln der Anfrage. Bitte versuchen Sie es erneut.');
         }
     }
 
@@ -683,7 +829,7 @@ export class Step1Form {
 
                 <div class="button-group">
                     <button type="submit" class="btn btn-primary" ${!this.isFormValid() ? 'disabled' : ''}>
-                        Gruppe erstellen
+                        ${this.approvalWorkflowEnabled ? 'Anfrage einreichen' : 'Gruppe erstellen'}
                     </button>
                 </div>
             </form>
