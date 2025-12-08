@@ -10,8 +10,11 @@ export const GROUP_CONFIG = {
     GROUP_TYPE_ID: 1, // Groups
     VISIBILITY: 'public' as const,
 
-    // Parent group
+    // Parent group(s) - support for multiple parents
+    // Legacy single parent for backward compatibility
     PARENT_GROUP_ID: 32, // Bereich eGroups
+    // New multi-parent support - array of parent group IDs
+    DEFAULT_PARENT_GROUP_IDS: [32], // Bereich eGroups
 
     // Flow groups that should have the new group as parent
     FLOW_GROUP_IDS: [674, 677, 680, 683, 686],

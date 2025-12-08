@@ -85,13 +85,13 @@
     - Refresh on app init
   - [x] Write tests for settings persistence
 
-- [ ] **T004: Update Constants for Multi-Parent Support**
-  - [ ] Open `src/config/constants.ts`
-  - [ ] Change `DEFAULT_PARENT_GROUP_ID` to `DEFAULT_PARENT_GROUP_IDS: number[]`
+- [x] **T004: Update Constants for Multi-Parent Support**
+  - [x] Open `src/config/constants.ts`
+  - [x] Change `DEFAULT_PARENT_GROUP_ID` to `DEFAULT_PARENT_GROUP_IDS: number[]`
     - Update value to array format: `[<existing_id>]`
-  - [ ] Add JSDoc comments explaining multi-parent feature
-  - [ ] Update any imports/usages of the old constant name
-  - [ ] Verify no breaking changes in existing code
+  - [x] Add JSDoc comments explaining multi-parent feature
+  - [x] Update any imports/usages of the old constant name
+  - [x] Verify no breaking changes in existing code
 
 ---
 
