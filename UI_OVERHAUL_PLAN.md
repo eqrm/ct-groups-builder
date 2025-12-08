@@ -262,28 +262,28 @@
 
 ### 3.2 Keyboard Navigation
 
-- [ ] **Task 3.2.1** - Implement focus trap in modals
+- [x] **Task 3.2.1** - Implement focus trap in modals
   - Create utility function `setupFocusTrap(containerElement)` in `src/utils/focus-trap.ts`
   - On modal open, save last focused element (`document.activeElement`)
   - Trap Tab key navigation within modal (cycle through focusable elements)
   - On modal close, restore focus to saved element
   - Apply to SearchModal, ConfirmationDialog, and any other modals
 
-- [ ] **Task 3.2.2** - Add keyboard shortcuts
+- [x] **Task 3.2.2** - Add keyboard shortcuts
   - Add Escape key handler to close modals (SearchModal, ConfirmationDialog)
   - Add Enter key handler to submit forms when focused on non-textarea fields
   - Add Ctrl/Cmd+S to save in TemplateEditor (preventDefault and trigger save)
   - Add Ctrl/Cmd+K to open search if applicable
   - Document keyboard shortcuts in help text or tooltip
 
-- [ ] **Task 3.2.3** - Improve focus indicators
+- [x] **Task 3.2.3** - Improve focus indicators
   - Add custom `:focus-visible` styles to all interactive elements (buttons, inputs, checkboxes)
   - Use 2px solid border with primary color and 2px offset for clear visibility
   - Ensure focus indicator has 3:1 contrast ratio with background
   - Remove `:focus` outline on mouse click, keep for keyboard navigation (using :focus-visible)
   - Test focus indicators on all button variants, form fields, links
 
-- [ ] **Task 3.2.4** - Add skip links
+- [x] **Task 3.2.4** - Add skip links
   - Add "Skip to main content" link at very top of page (before header if any)
   - Style skip link to be visually hidden until focused (`.sr-only-focusable`)
   - Make skip link jump to main content area
