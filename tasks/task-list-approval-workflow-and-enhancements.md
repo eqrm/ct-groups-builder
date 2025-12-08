@@ -287,55 +287,55 @@
     - Step 2: Request Form
     - Step 3: Confirmation (request submitted)
 
-- [ ] **T011: Request List View**
-  - [ ] Create `src/components/RequestList.ts`
-  - [ ] Implement table layout
+- [x] **T011: Request List View**
+  - [x] Create `src/components/RequestList.ts`
+  - [x] Implement table layout
     - Columns: Checkbox, Requester Name, Date, Group Type, Template Name, Status, Actions
     - Sortable columns (Date, Status)
     - Responsive design for mobile
-  - [ ] Implement data fetching
+  - [x] Implement data fetching
     - Load all pending requests on init
     - Show loading spinner during fetch
     - Cache requests in component state
-  - [ ] Add filtering controls
+  - [x] Add filtering controls
     - Group Type dropdown (multi-select)
     - Status dropdown (Pending, Approved, Rejected)
     - Date range picker (from/to)
     - Requester search (autocomplete)
     - "Clear Filters" button
-  - [ ] Implement filtering logic
+  - [x] Implement filtering logic
     - Filter requests based on selected criteria
     - Update table display
     - Show "No matching requests" if empty
-  - [ ] Add bulk selection
+  - [x] Add bulk selection
     - "Select All" checkbox in header
     - Individual checkboxes per row
     - Show count of selected requests
     - Enable bulk action buttons when items selected
-  - [ ] Add bulk action buttons
+  - [x] Add bulk action buttons
     - "Approve Selected" (enabled when ≥1 selected)
     - "Reject Selected" (enabled when ≥1 selected)
     - Position above table
-  - [ ] Implement row click to view details
+  - [x] Implement row click to view details
     - Navigate to Request Detail view
     - Pass request ID as parameter
-  - [ ] Add status badges
+  - [x] Add status badges
     - Pending: yellow/warning color
     - Approved: green/success color
     - Rejected: red/danger color
     - Include icon + text
-  - [ ] Add permission-based action visibility
+  - [x] Add permission-based action visibility
     - Show bulk approve/reject buttons only if user has delete permission on request category
     - Check permission per group type category
-  - [ ] Add refresh button
+  - [x] Add refresh button
     - Manual refresh to load latest requests
     - Show loading state during refresh
-  - [ ] Add pagination or virtual scrolling if >100 requests
+  - [x] Add pagination or virtual scrolling if >100 requests
     - Show 50 requests per page
     - Pagination controls at bottom
     - Display total count
-  - [ ] Style table with consistent design
-  - [ ] Write tests for filtering and bulk selection
+  - [x] Style table with consistent design
+  - [x] Write tests for filtering and bulk selection
 
 - [ ] **T012: Request Detail View**
   - [ ] Create `src/components/RequestDetail.ts`
