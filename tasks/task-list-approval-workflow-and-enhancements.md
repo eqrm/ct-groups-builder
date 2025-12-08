@@ -337,33 +337,33 @@
   - [x] Style table with consistent design
   - [x] Write tests for filtering and bulk selection
 
-- [ ] **T012: Request Detail View**
-  - [ ] Create `src/components/RequestDetail.ts`
-  - [ ] Implement layout
+- [x] **T012: Request Detail View**
+  - [x] Create `src/components/RequestDetail.ts`
+  - [x] Implement layout
     - Header: Request ID, Status badge, Date
     - Requester section: Name, link to person profile
     - Template section: Template name, group type
     - Fields section: All template + runtime field values
     - Actions section: Approve, Reject, Edit buttons
-  - [ ] Load request data
+  - [x] Load request data
     - Fetch request by ID on init
     - Fetch template data for context
     - Fetch requester person data
     - Show loading state
     - Handle 404 if request not found
-  - [ ] Display all field values
+  - [x] Display all field values
     - Organize into collapsible sections (matching template editor)
     - Show template-provided values (read-only style)
     - Show runtime field values (editable)
     - Resolve display names for IDs (campus name, age group name, etc.)
-  - [ ] Implement edit mode
+  - [x] Implement edit mode
     - "Edit" button toggles edit mode
     - In edit mode, runtime fields become editable
     - Template fields remain read-only
     - "Save Changes" and "Cancel" buttons appear
     - On save, update request in storage
     - Show success/error toast
-  - [ ] Implement approve action
+  - [x] Implement approve action
     - "Approve" button (primary style) - only visible if user has **delete permission** on request category
     - Click shows confirmation dialog:
       - "Create group from this request?"
@@ -379,7 +379,7 @@
       - Keep request as pending
       - Show error toast with details
       - Allow retry
-  - [ ] Implement reject action
+  - [x] Implement reject action
     - "Reject" button (secondary/danger style) - only visible if user has **delete permission** on request category
     - Click shows confirmation dialog:
       - "Delete this request?"
@@ -389,18 +389,18 @@
       - Update request status to 'rejected'
       - Show success toast
       - Return to request list
-  - [ ] Add breadcrumb navigation
+  - [x] Add breadcrumb navigation
     - "Requests > Request #123"
     - Click "Requests" to return to list
-  - [ ] Style detail view
+  - [x] Style detail view
     - Clear visual hierarchy
     - Adequate spacing
     - Accessible buttons and form controls
   - [ ] Write tests for approve/reject flows
 
-- [ ] **T013: Bulk Approve/Reject Operations**
-  - [ ] Add to `src/services/RequestStore.ts`
-  - [ ] Implement `bulkApprove(requestIds: string[], processedBy: number): Promise<BulkOperationResult>`
+- [x] **T013: Bulk Approve/Reject Operations**
+  - [x] Add to `src/services/RequestStore.ts`
+  - [x] Implement `bulkApprove(requestIds: string[], processedBy: number): Promise<BulkOperationResult>`
     - Create progress tracker
     - For each request ID:
       - Fetch request
@@ -410,13 +410,13 @@
       - Store created group ID
       - Track success/failure
     - Return results: `{ succeeded: number, failed: number, errors: Array<{ requestId: string, error: string }> }`
-  - [ ] Implement `bulkReject(requestIds: string[], processedBy: number): Promise<BulkOperationResult>`
+  - [x] Implement `bulkReject(requestIds: string[], processedBy: number): Promise<BulkOperationResult>`
     - For each request ID:
       - Update request status to 'rejected'
       - Track success/failure
     - Return results
-  - [ ] Add to `src/components/RequestList.ts`
-  - [ ] Implement bulk approve handler
+  - [x] Add to `src/components/RequestList.ts`
+  - [x] Implement bulk approve handler
     - Get selected request IDs
     - Show confirmation dialog with count: "Approve X requests?"
     - On confirm:
@@ -427,15 +427,15 @@
       - Display error details for failures
       - Refresh request list
       - Clear selection
-  - [ ] Implement bulk reject handler
+  - [x] Implement bulk reject handler
     - Similar flow to bulk approve
     - Confirmation: "Delete X requests?"
     - Show progress and summary
-  - [ ] Add progress modal component
+  - [x] Add progress modal component
     - Progress bar (0-100%)
     - Status text: "Processing X of Y..."
     - Cancel button (if possible)
-  - [ ] Handle errors gracefully
+  - [x] Handle errors gracefully
     - Continue processing remaining requests on error
     - Collect all errors for summary
     - Don't fail entire operation on single error
@@ -445,26 +445,26 @@
 
 ### User Interface - Template Editor Enhancements
 
-- [ ] **T014: Collapsible Section Component**
-  - [ ] Create `src/components/CollapsibleSection.ts`
-  - [ ] Implement component structure
+- [x] **T014: Collapsible Section Component**
+  - [x] Create `src/components/CollapsibleSection.ts`
+  - [x] Implement component structure
     - Props: `title: string, defaultOpen: boolean, children: HTMLElement[]`
     - Render as `<details>` element or custom div
     - Header with toggle icon (▼ open, ▶ closed)
     - Content area with children
-  - [ ] Implement toggle logic
+  - [x] Implement toggle logic
     - Click header to toggle
     - Update icon direction
     - Smooth expand/collapse animation (CSS transition)
     - Emit event on state change
-  - [ ] Add ARIA attributes
+  - [x] Add ARIA attributes
     - `aria-expanded` on header
     - `aria-controls` pointing to content ID
     - Proper role attributes
-  - [ ] Add keyboard support
+  - [x] Add keyboard support
     - Enter/Space to toggle when header focused
     - Tab navigation through sections
-  - [ ] Style section
+  - [x] Style section
     - Clear header styling (background, border)
     - Content padding
     - Smooth 300ms transition

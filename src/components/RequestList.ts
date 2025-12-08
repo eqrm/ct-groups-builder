@@ -10,6 +10,8 @@ import { RequestStore } from '../services/RequestStore';
 import { LoadingSpinner } from './LoadingSpinner';
 import { toast } from '../utils/toast-instance';
 import { EmptyState } from './EmptyState';
+import { ProgressModal } from './ProgressModal';
+import { ConfirmationDialog } from './ConfirmationDialog';
 
 export class RequestList {
     private container: HTMLElement;
@@ -410,30 +412,63 @@ export class RequestList {
         const count = this.selectedRequestIds.size;
         if (count === 0) return;
 
-        const confirmed = confirm(`Möchten Sie ${count} Anfrage(n) wirklich genehmigen?`);
+        // Show confirmation dialog
+        const dialog = new ConfirmationDialog();
+        const confirmed = await dialog.show({
+            title: 'Approve Requests',
+            message: `Are you sure you want to approve ${count} request(s)? This will create groups for each request.`,
+            confirmText: 'Approve All',
+            cancelText: 'Cancel'
+        });
+
         if (!confirmed) return;
 
-        this.showLoading();
+        // Show progress modal
+        const progressModal = new ProgressModal({
+            title: 'Approving Requests',
+            cancelable: false
+        });
+        progressModal.show();
 
         try {
-            // Get current user ID (simplified - should come from auth)
             const requestIds = Array.from(this.selectedRequestIds);
+
+            // Note: The bulkApprove method processes all at once, so we can't show real-time progress
+            // For now, show indeterminate progress
+            progressModal.setIndeterminate(`Approving ${count} request(s)...`);
+
             const result = await this.requestStore.bulkApprove(requestIds, 1); // TODO: Get actual user ID
 
-            if (result.succeeded > 0) {
-                toast.showSuccess(`${result.succeeded} Anfrage(n) erfolgreich genehmigt`);
-            }
+            // Show results
+            progressModal.hide();
 
-            if (result.failed > 0) {
-                toast.showWarning(`${result.failed} Anfrage(n) konnten nicht genehmigt werden`);
+            if (result.succeeded > 0 && result.failed === 0) {
+                toast.showSuccess(`Successfully approved ${result.succeeded} request(s)`);
+            } else if (result.succeeded > 0 && result.failed > 0) {
+                toast.showWarning(`Approved ${result.succeeded} request(s), but ${result.failed} failed`);
+                
+                // Show detailed errors if any
+                if (result.errors.length > 0) {
+                    console.error('Bulk approve errors:', result.errors);
+                    const errorMessages = result.errors.map(e => `${e.requestId}: ${e.error}`).join('\n');
+                    console.error('Error details:', errorMessages);
+                }
+            } else {
+                toast.showError('Failed to approve requests');
+                
+                // Show detailed errors
+                if (result.errors.length > 0) {
+                    console.error('Bulk approve errors:', result.errors);
+                }
             }
 
             // Clear selection and refresh
             this.selectedRequestIds.clear();
             await this.refresh();
         } catch (error) {
+            progressModal.hide();
             console.error('Bulk approve failed:', error);
-            toast.showError('Fehler beim Genehmigen der Anfragen');
+            toast.showError('Error approving requests: ' + (error instanceof Error ? error.message : 'Unknown error'));
             this.render();
         }
     }
@@ -445,29 +480,63 @@ export class RequestList {
         const count = this.selectedRequestIds.size;
         if (count === 0) return;
 
-        const confirmed = confirm(`Möchten Sie ${count} Anfrage(n) wirklich ablehnen?`);
+        // Show confirmation dialog
+        const dialog = new ConfirmationDialog();
+        const confirmed = await dialog.show({
+            title: 'Reject Requests',
+            message: `Are you sure you want to reject ${count} request(s)? This action cannot be undone.`,
+            confirmText: 'Reject All',
+            cancelText: 'Cancel',
+            isDanger: true
+        });
+
         if (!confirmed) return;
 
-        this.showLoading();
+        // Show progress modal
+        const progressModal = new ProgressModal({
+            title: 'Rejecting Requests',
+            cancelable: false
+        });
+        progressModal.show();
 
         try {
             const requestIds = Array.from(this.selectedRequestIds);
+            
+            // Show indeterminate progress
+            progressModal.setIndeterminate(`Rejecting ${count} request(s)...`);
+
             const result = await this.requestStore.bulkReject(requestIds, 1); // TODO: Get actual user ID
 
-            if (result.succeeded > 0) {
-                toast.showSuccess(`${result.succeeded} Anfrage(n) erfolgreich abgelehnt`);
-            }
+            // Show results
+            progressModal.hide();
 
-            if (result.failed > 0) {
-                toast.showWarning(`${result.failed} Anfrage(n) konnten nicht abgelehnt werden`);
+            if (result.succeeded > 0 && result.failed === 0) {
+                toast.showSuccess(`Successfully rejected ${result.succeeded} request(s)`);
+            } else if (result.succeeded > 0 && result.failed > 0) {
+                toast.showWarning(`Rejected ${result.succeeded} request(s), but ${result.failed} failed`);
+                
+                // Show detailed errors if any
+                if (result.errors.length > 0) {
+                    console.error('Bulk reject errors:', result.errors);
+                    const errorMessages = result.errors.map(e => `${e.requestId}: ${e.error}`).join('\n');
+                    console.error('Error details:', errorMessages);
+                }
+            } else {
+                toast.showError('Failed to reject requests');
+                
+                // Show detailed errors
+                if (result.errors.length > 0) {
+                    console.error('Bulk reject errors:', result.errors);
+                }
             }
 
             // Clear selection and refresh
             this.selectedRequestIds.clear();
             await this.refresh();
         } catch (error) {
+            progressModal.hide();
             console.error('Bulk reject failed:', error);
-            toast.showError('Fehler beim Ablehnen der Anfragen');
+            toast.showError('Error rejecting requests: ' + (error instanceof Error ? error.message : 'Unknown error'));
             this.render();
         }
     }
