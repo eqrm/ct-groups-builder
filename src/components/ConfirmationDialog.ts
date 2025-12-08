@@ -4,6 +4,8 @@
  * A modal dialog for confirming user actions with support for dangerous operations.
  */
 
+import { setupFocusTrap, type FocusTrapInstance } from '../utils/focus-trap';
+
 export interface ConfirmationDialogOptions {
     title: string;
     message: string;
@@ -16,6 +18,8 @@ export class ConfirmationDialog {
     private overlay: HTMLElement | null = null;
     private dialog: HTMLElement | null = null;
     private resolveCallback: ((confirmed: boolean) => void) | null = null;
+    private focusTrap: FocusTrapInstance | null = null;
+    private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
 
     /**
      * Show a confirmation dialog and return a promise that resolves with the user's choice
@@ -25,7 +29,7 @@ export class ConfirmationDialog {
             this.resolveCallback = resolve;
             this.render(options);
             this.setupKeyboardHandlers();
-            this.focusFirstElement();
+            this.setupFocusTrap();
         });
     }
 
@@ -102,59 +106,23 @@ export class ConfirmationDialog {
     }
 
     private setupKeyboardHandlers(): void {
-        const handleKeyDown = (e: KeyboardEvent) => {
+        this.keydownHandler = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 this.handleCancel();
             } else if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) {
                 // Let button click handler take care of it
                 return;
-            } else if (e.key === 'Tab') {
-                this.handleTabKey(e);
             }
         };
 
-        document.addEventListener('keydown', handleKeyDown);
-
-        // Store reference to remove later
-        if (this.overlay) {
-            (this.overlay as any)._keydownHandler = handleKeyDown;
-        }
+        document.addEventListener('keydown', this.keydownHandler);
     }
 
-    private handleTabKey(e: KeyboardEvent): void {
+    private setupFocusTrap(): void {
         if (!this.dialog) return;
 
-        const focusableElements = this.dialog.querySelectorAll<HTMLElement>(
-            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-
-        if (focusableElements.length === 0) return;
-
-        const firstElement = focusableElements[0];
-        const lastElement = focusableElements[focusableElements.length - 1];
-
-        if (e.shiftKey) {
-            // Shift + Tab
-            if (document.activeElement === firstElement) {
-                lastElement.focus();
-                e.preventDefault();
-            }
-        } else {
-            // Tab
-            if (document.activeElement === lastElement) {
-                firstElement.focus();
-                e.preventDefault();
-            }
-        }
-    }
-
-    private focusFirstElement(): void {
-        if (!this.dialog) return;
-
-        const autofocusElement = this.dialog.querySelector<HTMLElement>('[autofocus]');
-        if (autofocusElement) {
-            setTimeout(() => autofocusElement.focus(), 100);
-        }
+        this.focusTrap = setupFocusTrap(this.dialog);
+        this.focusTrap.activate();
     }
 
     private handleConfirm(): void {
@@ -166,15 +134,21 @@ export class ConfirmationDialog {
     }
 
     private close(confirmed: boolean): void {
+        // Deactivate focus trap
+        if (this.focusTrap) {
+            this.focusTrap.deactivate();
+            this.focusTrap = null;
+        }
+
+        // Remove keydown handler
+        if (this.keydownHandler) {
+            document.removeEventListener('keydown', this.keydownHandler);
+            this.keydownHandler = null;
+        }
+
         if (this.overlay) {
             this.overlay.classList.remove('confirmation-show');
             this.overlay.classList.add('confirmation-hide');
-
-            // Remove keydown handler
-            const handler = (this.overlay as any)._keydownHandler;
-            if (handler) {
-                document.removeEventListener('keydown', handler);
-            }
 
             setTimeout(() => {
                 if (this.overlay && this.overlay.parentNode) {

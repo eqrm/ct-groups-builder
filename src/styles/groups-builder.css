@@ -206,6 +206,42 @@
     --background-secondary: var(--color-bg-secondary);
 }
 
+/* Global Focus Styles */
+a:focus,
+button:focus,
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+}
+
+a:focus-visible,
+button:focus-visible:not(.btn),
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* Skip Links for Accessibility */
+.skip-link {
+    position: absolute;
+    top: -40px;
+    left: 0;
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
+    padding: var(--space-sm) var(--space-md);
+    text-decoration: none;
+    border-radius: var(--radius-md);
+    z-index: var(--z-toast);
+}
+
+.skip-link:focus {
+    top: var(--space-sm);
+    left: var(--space-sm);
+}
+
 .groups-builder {
     max-width: 800px;
     margin: 0 auto;
@@ -296,6 +332,16 @@
     cursor: pointer;
 }
 
+.form-group .checkbox-item input[type='checkbox']:focus {
+    outline: none;
+}
+
+.form-group .checkbox-item input[type='checkbox']:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
+}
+
 .form-group .checkbox-item label {
     margin: 0;
     cursor: pointer;
@@ -341,9 +387,14 @@
     white-space: nowrap;
 }
 
+.btn:focus {
+    outline: none;
+}
+
 .btn:focus-visible {
-    outline: 2px solid var(--color-border-focus);
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
 }
 
 .btn:disabled {

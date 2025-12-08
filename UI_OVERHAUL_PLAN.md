@@ -231,12 +231,12 @@
 
 ### 3.1 ARIA Labels & Landmarks
 
-- [ ] **Task 3.1.1** - Add ARIA landmarks to GroupsBuilderApp
+- [x] **Task 3.1.1** - Add ARIA landmarks to GroupsBuilderApp
   - Wrap main content in `<main role="main" aria-label="Groups Builder">`
   - Add `<nav aria-label="Wizard Steps">` if step indicator is added
   - Add `role="region"` to wizard step containers with `aria-labelledby` pointing to step heading
 
-- [ ] **Task 3.1.2** - Add ARIA labels to all interactive elements
+- [x] **Task 3.1.2** - Add ARIA labels to all interactive elements
   - Add `aria-label` to all icon-only buttons (close buttons, delete buttons, etc.)
   - Add `aria-label="Search for person"` to person search input in SearchModal
   - Add `aria-label="Search for group"` to group search input
@@ -245,14 +245,14 @@
   - Add `aria-describedby` to form fields with helper text
   - Add `aria-required="true"` to required form fields
 
-- [ ] **Task 3.1.3** - Add ARIA live regions for dynamic content
+- [x] **Task 3.1.3** - Add ARIA live regions for dynamic content
   - Add `<div role="status" aria-live="polite" aria-atomic="true">` for form validation messages
   - Add `role="alert" aria-live="assertive"` for critical errors
   - Add `aria-live="polite"` to toast notification container
   - Add `aria-busy="true"` to loading spinners/containers during async operations
   - Update ARIA attributes when content changes (remove aria-busy when loaded)
 
-- [ ] **Task 3.1.4** - Improve form field accessibility
+- [x] **Task 3.1.4** - Improve form field accessibility
   - Ensure all form inputs have associated `<label>` with `for` attribute
   - Add `aria-describedby` to fields with validation errors pointing to error message element
   - Add `aria-invalid="true"` to fields with validation errors

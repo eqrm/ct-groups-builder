@@ -1,4 +1,5 @@
 import type { SearchResult } from '../services/SearchService';
+import { setupFocusTrap, type FocusTrapInstance } from '../utils/focus-trap';
 
 interface SearchModalOptions {
     title: string;
@@ -22,6 +23,7 @@ export class SearchModal {
     private currentQuery = '';
     private debounceId?: number;
     private documentKeyListener?: (e: KeyboardEvent) => void;
+    private focusTrap?: FocusTrapInstance;
 
     constructor(options: SearchModalOptions) {
         this.options = options;
@@ -85,11 +87,21 @@ export class SearchModal {
         this.documentKeyListener = (e: KeyboardEvent) => this.handleKeyDown(e);
         document.addEventListener('keydown', this.documentKeyListener, true);
 
+        // Setup focus trap
+        this.focusTrap = setupFocusTrap(this.modal);
+        this.focusTrap.activate();
+
         // initial focus
         setTimeout(() => this.inputEl?.focus(), 0);
     }
 
     close(): void {
+        // Deactivate focus trap
+        if (this.focusTrap) {
+            this.focusTrap.deactivate();
+            this.focusTrap = undefined;
+        }
+
         if (this.documentKeyListener) {
             document.removeEventListener('keydown', this.documentKeyListener, true);
             this.documentKeyListener = undefined;

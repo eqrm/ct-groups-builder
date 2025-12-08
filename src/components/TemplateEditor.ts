@@ -234,6 +234,17 @@ export class TemplateEditor {
      * Cleanup event listeners
      */
     private cleanup(): void {
+        // Remove keyboard shortcut handler
+        const form = this.container?.querySelector('form');
+        if (form) {
+            const handler = (form as any)._keydownHandler;
+            if (handler) {
+                document.removeEventListener('keydown', handler);
+                delete (form as any)._keydownHandler;
+            }
+        }
+
+        // Remove beforeunload handler
         window.removeEventListener('beforeunload', this.handleBeforeUnload.bind(this));
     }
 
@@ -606,6 +617,9 @@ export class TemplateEditor {
 
         // Add beforeunload warning for unsaved changes
         window.addEventListener('beforeunload', this.handleBeforeUnload.bind(this));
+
+        // Add keyboard shortcuts
+        this.setupKeyboardShortcuts(form);
 
         // Add validation event listeners
         const templateNameInput = form.querySelector('input[name="name"]') as HTMLInputElement;
@@ -1219,5 +1233,20 @@ export class TemplateEditor {
         }
 
         return true;
+    }
+
+    private setupKeyboardShortcuts(form: HTMLFormElement): void {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            // Ctrl/Cmd + S to save
+            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                e.preventDefault();
+                this.handleSave(form);
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        
+        // Store reference for cleanup
+        (form as any)._keydownHandler = handleKeyDown;
     }
 }

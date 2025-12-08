@@ -249,6 +249,13 @@ export class GroupsBuilderApp {
         const wrapper = document.createElement('div');
         wrapper.className = 'groups-builder';
 
+        // Skip link for accessibility
+        const skipLink = document.createElement('a');
+        skipLink.href = '#main-content';
+        skipLink.className = 'skip-link';
+        skipLink.textContent = 'Zum Hauptinhalt springen';
+        wrapper.appendChild(skipLink);
+
         // Header
         const header = document.createElement('header');
         header.setAttribute('role', 'banner');
@@ -260,6 +267,7 @@ export class GroupsBuilderApp {
 
         // Main content area
         const mainContent = document.createElement('main');
+        mainContent.id = 'main-content';
         mainContent.setAttribute('role', 'main');
         mainContent.setAttribute('aria-label', 'Groups Builder');
 
