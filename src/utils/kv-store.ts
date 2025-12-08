@@ -12,6 +12,12 @@ import type {
 } from "./ct-types";
 
 /**
+ * Special category names for application data
+ */
+export const SETTINGS_CATEGORY = '__settings__';
+export const SETTINGS_KEY = 'app-settings';
+
+/**
  * ────────────────────────────────────────────────
  *  CUSTOM MODULE itself
  * ────────────────────────────────────────────────
