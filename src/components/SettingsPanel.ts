@@ -9,6 +9,16 @@ import type { AppSettings } from '../models/types';
 import { SettingsService } from '../services/SettingsService';
 import { toast } from '../utils/toast-instance';
 import { LoadingSpinner } from './LoadingSpinner';
+import { getCustomDataCategories } from '../utils/kv-store';
+import { categoryManager } from '../services/CategoryManager';
+
+interface CategoryInfo {
+    id: number;
+    name: string;
+    shorty: string;
+    type: 'templates' | 'requests' | 'other';
+    groupType: string | null;
+}
 
 export class SettingsPanel {
     private container: HTMLElement;
@@ -17,6 +27,7 @@ export class SettingsPanel {
     private originalSettings: AppSettings | null = null;
     private isDirty: boolean = false;
     private hasPermission: boolean = true;
+    private categories: CategoryInfo[] = [];
 
     constructor(container: HTMLElement) {
         this.container = container;
@@ -30,8 +41,13 @@ export class SettingsPanel {
         this.showLoading();
         
         try {
-            // Load current settings
-            this.currentSettings = await this.settingsService.getSettings();
+            // Load current settings and categories in parallel
+            const [settings, _] = await Promise.all([
+                this.settingsService.getSettings(),
+                this.loadCategories()
+            ]);
+            
+            this.currentSettings = settings;
             this.originalSettings = { ...this.currentSettings };
             this.hasPermission = true;
             
@@ -47,6 +63,38 @@ export class SettingsPanel {
             } else {
                 this.showError('Fehler beim Laden der Einstellungen. Bitte versuchen Sie es später erneut.');
             }
+        }
+    }
+
+    /**
+     * Load all custom data categories
+     */
+    private async loadCategories(): Promise<void> {
+        try {
+            const rawCategories = await getCustomDataCategories<object>();
+            this.categories = rawCategories.map(cat => {
+                let type: 'templates' | 'requests' | 'other' = 'other';
+                let groupType: string | null = null;
+                
+                if (categoryManager.isTemplateCategory(cat.shorty)) {
+                    type = 'templates';
+                    groupType = categoryManager.extractGroupTypeName(cat.shorty);
+                } else if (categoryManager.isRequestCategory(cat.shorty)) {
+                    type = 'requests';
+                    groupType = categoryManager.extractGroupTypeName(cat.shorty);
+                }
+                
+                return {
+                    id: cat.id,
+                    name: cat.name,
+                    shorty: cat.shorty,
+                    type,
+                    groupType
+                };
+            });
+        } catch (error) {
+            console.error('Failed to load categories:', error);
+            this.categories = [];
         }
     }
 
@@ -97,6 +145,10 @@ export class SettingsPanel {
 
         panel.appendChild(form);
 
+        // Category mapping section (admin only)
+        const categorySection = this.createCategoryMappingSection();
+        panel.appendChild(categorySection);
+
         // Action buttons
         const actions = document.createElement('div');
         actions.className = 'settings-actions';
@@ -118,6 +170,91 @@ export class SettingsPanel {
         panel.appendChild(actions);
 
         this.container.appendChild(panel);
+    }
+
+    /**
+     * Create category mapping section showing all data categories
+     */
+    private createCategoryMappingSection(): HTMLElement {
+        const section = document.createElement('div');
+        section.className = 'settings-section category-mapping';
+
+        const header = document.createElement('div');
+        header.className = 'setting-row';
+        header.innerHTML = `
+            <div class="setting-text">
+                <div class="setting-label">Daten-Kategorien</div>
+                <div class="setting-description">
+                    Übersicht der automatisch erstellten Kategorien für Vorlagen und Anfragen.
+                    Kategorien werden pro Gruppentyp erstellt, um Berechtigungen zu isolieren.
+                </div>
+            </div>
+        `;
+        section.appendChild(header);
+
+        if (this.categories.length === 0) {
+            const emptyMsg = document.createElement('p');
+            emptyMsg.className = 'text-muted';
+            emptyMsg.textContent = 'Keine Kategorien gefunden.';
+            section.appendChild(emptyMsg);
+            return section;
+        }
+
+        const table = document.createElement('table');
+        table.className = 'category-table';
+        table.innerHTML = `
+            <thead>
+                <tr>
+                    <th>Kategorie</th>
+                    <th>Typ</th>
+                    <th>Gruppentyp</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        `;
+
+        const tbody = table.querySelector('tbody')!;
+        
+        // Sort categories: templates first, then requests, then others
+        const sorted = [...this.categories].sort((a, b) => {
+            const typeOrder = { templates: 0, requests: 1, other: 2 };
+            return typeOrder[a.type] - typeOrder[b.type];
+        });
+
+        for (const cat of sorted) {
+            const row = document.createElement('tr');
+            
+            const typeLabel = cat.type === 'templates' ? '📋 Vorlagen' 
+                            : cat.type === 'requests' ? '📝 Anfragen' 
+                            : '📁 Sonstige';
+            
+            const groupTypeLabel = cat.groupType || '-';
+            const statusIcon = cat.type !== 'other' ? '✓' : '-';
+            const statusClass = cat.type !== 'other' ? 'status-ok' : '';
+
+            row.innerHTML = `
+                <td><code>${cat.shorty}</code></td>
+                <td>${typeLabel}</td>
+                <td>${groupTypeLabel}</td>
+                <td class="${statusClass}">${statusIcon}</td>
+            `;
+            tbody.appendChild(row);
+        }
+
+        section.appendChild(table);
+
+        // Info text
+        const infoText = document.createElement('p');
+        infoText.className = 'category-info-text';
+        infoText.innerHTML = `
+            <strong>Hinweis:</strong> Kategorien werden automatisch erstellt, wenn Sie eine Vorlage 
+            für einen neuen Gruppentyp speichern. Die Kategorie-Benennung folgt dem Schema 
+            <code>templates-{Gruppentyp}</code> bzw. <code>requests-{Gruppentyp}</code>.
+        `;
+        section.appendChild(infoText);
+
+        return section;
     }
 
     /**

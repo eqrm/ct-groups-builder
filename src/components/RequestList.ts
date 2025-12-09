@@ -25,6 +25,10 @@ export class RequestList {
     private groupTypeFilter: number | null = null;
     private statusFilter: string | null = null;
     private searchQuery: string = '';
+    
+    // Debouncing
+    private searchDebounceId: number | null = null;
+    private static readonly DEBOUNCE_DELAY = 300;
 
     constructor(container: HTMLElement, onViewRequest?: (requestId: string, groupTypeId: number) => void) {
         this.container = container;
@@ -226,9 +230,17 @@ export class RequestList {
 
         const searchFilter = filters.querySelector('#search-filter') as HTMLInputElement;
         searchFilter.addEventListener('input', () => {
-            this.searchQuery = searchFilter.value;
-            this.applyFilters();
-            this.render();
+            const value = searchFilter.value;
+            // Debounce search input
+            if (this.searchDebounceId !== null) {
+                window.clearTimeout(this.searchDebounceId);
+            }
+            this.searchDebounceId = window.setTimeout(() => {
+                this.searchQuery = value;
+                this.applyFilters();
+                this.render();
+                this.searchDebounceId = null;
+            }, RequestList.DEBOUNCE_DELAY);
         });
 
         const clearBtn = filters.querySelector('#clear-filters') as HTMLButtonElement;

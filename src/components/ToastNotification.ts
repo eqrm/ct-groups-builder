@@ -11,6 +11,8 @@ interface ToastOptions {
     message: string;
     type: ToastType;
     duration?: number; // in milliseconds, 0 = no auto-dismiss
+    actionLabel?: string;
+    onAction?: () => void;
 }
 
 interface Toast extends ToastOptions {
@@ -41,14 +43,24 @@ export class ToastNotification {
      * Show a toast notification
      */
     show(message: string, type: ToastType = 'info', duration: number = 5000): string {
+        return this.showWithOptions({ message, type, duration });
+    }
+
+    /**
+     * Show a toast with full options including action button
+     */
+    showWithOptions(options: Partial<ToastOptions> & { message: string }): string {
         const id = `toast-${this.nextId++}`;
-        const element = this.createToastElement(message, type, id);
+        const { message, type = 'info', duration = 5000, actionLabel, onAction } = options;
+        const element = this.createToastElement(message, type, id, actionLabel, onAction);
         
         const toast: Toast = {
             id,
             message,
             type,
             duration,
+            actionLabel,
+            onAction,
             element
         };
 
@@ -122,7 +134,7 @@ export class ToastNotification {
         this.toasts.forEach((_, id) => this.hide(id));
     }
 
-    private createToastElement(message: string, type: ToastType, id: string): HTMLElement {
+    private createToastElement(message: string, type: ToastType, id: string, actionLabel?: string, onAction?: () => void): HTMLElement {
         const toast = document.createElement('div');
         toast.className = `toast toast-${type}`;
         toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
@@ -140,6 +152,19 @@ export class ToastNotification {
         messageEl.className = 'toast-message';
         messageEl.textContent = message;
         toast.appendChild(messageEl);
+
+        // Action button (if provided)
+        if (actionLabel && onAction) {
+            const actionBtn = document.createElement('button');
+            actionBtn.className = 'toast-action';
+            actionBtn.setAttribute('type', 'button');
+            actionBtn.textContent = actionLabel;
+            actionBtn.addEventListener('click', () => {
+                onAction();
+                this.hide(id);
+            });
+            toast.appendChild(actionBtn);
+        }
 
         // Close button
         const closeBtn = document.createElement('button');

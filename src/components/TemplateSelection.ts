@@ -19,6 +19,8 @@ export class TemplateSelection {
     private searchQuery: string = '';
     private selectedCampusFilter: number | null = null;
     private campuses: Campus[];
+    private searchDebounceId: number | null = null;
+    private static readonly DEBOUNCE_DELAY = 300;
 
     constructor(
         templates: GroupTemplate[],
@@ -159,8 +161,16 @@ export class TemplateSelection {
         searchInput.setAttribute('aria-label', 'Vorlagen durchsuchen');
 
         searchInput.addEventListener('input', (e) => {
-            this.searchQuery = (e.target as HTMLInputElement).value;
-            this.updateTemplateDisplay(this.render());
+            const value = (e.target as HTMLInputElement).value;
+            // Debounce search input
+            if (this.searchDebounceId !== null) {
+                window.clearTimeout(this.searchDebounceId);
+            }
+            this.searchDebounceId = window.setTimeout(() => {
+                this.searchQuery = value;
+                this.updateTemplateDisplay(this.render());
+                this.searchDebounceId = null;
+            }, TemplateSelection.DEBOUNCE_DELAY);
         });
 
         searchContainer.appendChild(searchInput);

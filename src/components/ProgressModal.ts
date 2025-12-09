@@ -6,6 +6,7 @@
  */
 
 import { ProgressBar } from './ProgressBar';
+import { setupFocusTrap, type FocusTrapInstance } from '../utils/focus-trap';
 
 export interface ProgressModalOptions {
     title: string;
@@ -20,6 +21,8 @@ export class ProgressModal {
     private statusText: HTMLElement;
     private options: ProgressModalOptions;
     private isCanceled: boolean = false;
+    private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+    private focusTrap: FocusTrapInstance | null = null;
 
     constructor(options: ProgressModalOptions) {
         this.options = options;
@@ -96,14 +99,37 @@ export class ProgressModal {
         document.body.appendChild(this.overlay);
         document.body.style.overflow = 'hidden';
         
-        // Focus the modal for accessibility
-        this.container.focus();
+        // Setup keyboard handler for ESC (only if cancelable)
+        if (this.options.cancelable) {
+            this.keydownHandler = (e: KeyboardEvent) => {
+                if (e.key === 'Escape') {
+                    this.handleCancel();
+                }
+            };
+            document.addEventListener('keydown', this.keydownHandler);
+        }
+
+        // Setup focus trap
+        this.focusTrap = setupFocusTrap(this.container);
+        this.focusTrap.activate();
     }
 
     /**
      * Hide the modal
      */
     hide(): void {
+        // Deactivate focus trap
+        if (this.focusTrap) {
+            this.focusTrap.deactivate();
+            this.focusTrap = null;
+        }
+
+        // Remove keyboard handler
+        if (this.keydownHandler) {
+            document.removeEventListener('keydown', this.keydownHandler);
+            this.keydownHandler = null;
+        }
+
         if (this.overlay.parentNode) {
             this.overlay.parentNode.removeChild(this.overlay);
         }

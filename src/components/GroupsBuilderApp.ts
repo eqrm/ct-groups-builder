@@ -14,6 +14,21 @@ import { TemplateEditor } from './TemplateEditor';
 import { ProgressBar } from './ProgressBar';
 import { GROUP_CONFIG } from '../config/constants';
 import { GroupFieldsService } from '../services/GroupFieldsService';
+import { SettingsService } from '../services/SettingsService';
+import { churchtoolsClient } from '@churchtools/churchtools-client';
+
+export class GroupsBuilderApp {
+    private state: AppState;
+    private container: HTMLElement;
+    private baseUrl: string;
+    private campuses: Campus[] = [];
+    private ageGroups: AgeGroup[] = [];
+    private groupTypes: GroupType[] = [];
+    private groupDbFields: GroupDbField[] = [];
+    private settingsService: SettingsService;
+    private approvalWorkflowEnabled: boolean = false;
+    private isAdmin: boolean = false;
+    private showSettingsPanel: boolean = false;
 
 export class GroupsBuilderApp {
     private state: AppState;
@@ -27,6 +42,7 @@ export class GroupsBuilderApp {
     constructor(container: HTMLElement, baseUrl: string) {
         this.container = container;
         this.baseUrl = baseUrl;
+        this.settingsService = new SettingsService();
         this.state = {
             currentStep: 0,
             formData: {
@@ -54,8 +70,12 @@ export class GroupsBuilderApp {
     async init(): Promise<void> {
         try {
             this.render();
-            await this.loadMasterData();
-            await this.loadTemplates();
+            await Promise.all([
+                this.loadMasterData(),
+                this.loadTemplates(),
+                this.loadSettings(),
+                this.checkAdminStatus(),
+            ]);
             this.state.isLoading = false;
             this.render();
         } catch (error) {
@@ -66,6 +86,48 @@ export class GroupsBuilderApp {
                     : 'Failed to initialize the application. Please refresh the page.';
             this.render();
         }
+    }
+
+    private async loadSettings(): Promise<void> {
+        try {
+            const settings = await this.settingsService.getSettings();
+            this.approvalWorkflowEnabled = settings.approvalWorkflowEnabled;
+        } catch (error) {
+            console.error('Failed to load settings:', error);
+            this.approvalWorkflowEnabled = false;
+        }
+    }
+
+    private async checkAdminStatus(): Promise<void> {
+        try {
+            const response = await churchtoolsClient.get('/whoami') as any;
+            const permissions = response?.data?.permissions ?? response?.permissions ?? [];
+            // Check for admin permission (or churchdb:edit or similar high-level permission)
+            this.isAdmin = Array.isArray(permissions) && (
+                permissions.includes('admin') ||
+                permissions.includes('churchdb:edit') ||
+                permissions.some((p: string) => p.startsWith('churchdb:'))
+            );
+        } catch (error) {
+            console.error('Failed to check admin status:', error);
+            this.isAdmin = false;
+        }
+    }
+
+    private async toggleApprovalWorkflow(): Promise<void> {
+        try {
+            this.approvalWorkflowEnabled = !this.approvalWorkflowEnabled;
+            await this.settingsService.setApprovalWorkflow(this.approvalWorkflowEnabled);
+            this.render();
+        } catch (error) {
+            console.error('Failed to toggle approval workflow:', error);
+            this.approvalWorkflowEnabled = !this.approvalWorkflowEnabled; // Revert
+        }
+    }
+
+    private toggleSettingsPanel(): void {
+        this.showSettingsPanel = !this.showSettingsPanel;
+        this.render();
     }
 
     private async loadMasterData(): Promise<void> {
@@ -274,14 +336,33 @@ export class GroupsBuilderApp {
         skipLink.textContent = 'Zum Hauptinhalt springen';
         wrapper.appendChild(skipLink);
 
-        // Header
+        // Header with settings gear for admins
         const header = document.createElement('header');
         header.setAttribute('role', 'banner');
+        header.className = 'app-header';
         header.innerHTML = `
-            <h1 id="app-title">Groups Builder</h1>
-            <p class="subtitle">Erstellen Sie einfach und schnell neue eGroups mit allen erforderlichen Einstellungen.</p>
+            <div class="header-content">
+                <div class="header-title">
+                    <h1 id="app-title">Groups Builder</h1>
+                    <p class="subtitle">Erstellen Sie einfach und schnell neue eGroups mit allen erforderlichen Einstellungen.</p>
+                </div>
+                ${this.isAdmin ? `
+                    <button type="button" class="btn btn-icon settings-gear" id="settings-toggle" aria-label="Einstellungen öffnen" title="Einstellungen">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                    </button>
+                ` : ''}
+            </div>
         `;
         wrapper.appendChild(header);
+
+        // Settings panel (inline, visible when toggled)
+        if (this.isAdmin && this.showSettingsPanel) {
+            const settingsPanel = this.renderSettingsPanel();
+            wrapper.appendChild(settingsPanel);
+        }
 
         // Main content area
         const mainContent = document.createElement('main');
@@ -455,5 +536,65 @@ export class GroupsBuilderApp {
 
         wrapper.appendChild(mainContent);
         this.container.appendChild(wrapper);
+
+        // Add event listeners after DOM is rendered
+        this.setupEventListeners();
+    }
+
+    /**
+     * Setup event listeners after render
+     */
+    private setupEventListeners(): void {
+        const settingsToggle = this.container.querySelector('#settings-toggle');
+        if (settingsToggle) {
+            settingsToggle.addEventListener('click', () => this.toggleSettingsPanel());
+        }
+
+        const approvalToggle = this.container.querySelector('#approval-workflow-toggle');
+        if (approvalToggle) {
+            approvalToggle.addEventListener('change', () => this.toggleApprovalWorkflow());
+        }
+    }
+
+    /**
+     * Render inline settings panel
+     */
+    private renderSettingsPanel(): HTMLElement {
+        const panel = document.createElement('div');
+        panel.className = 'settings-panel';
+        panel.setAttribute('role', 'region');
+        panel.setAttribute('aria-label', 'Einstellungen');
+        panel.innerHTML = `
+            <div class="settings-panel-header">
+                <h3>Einstellungen</h3>
+                <button type="button" class="btn btn-icon btn-sm" id="settings-close" aria-label="Einstellungen schließen">×</button>
+            </div>
+            <div class="settings-panel-body">
+                <div class="settings-item">
+                    <label class="toggle-label" for="approval-workflow-toggle">
+                        <span class="toggle-text">
+                            <strong>Genehmigungsworkflow</strong>
+                            <span class="toggle-description">Wenn aktiviert, müssen Gruppenanfragen von einem Administrator genehmigt werden.</span>
+                        </span>
+                        <div class="toggle-switch">
+                            <input 
+                                type="checkbox" 
+                                id="approval-workflow-toggle" 
+                                ${this.approvalWorkflowEnabled ? 'checked' : ''}
+                            />
+                            <span class="toggle-slider"></span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+        `;
+
+        // Add close button handler
+        const closeBtn = panel.querySelector('#settings-close');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => this.toggleSettingsPanel());
+        }
+
+        return panel;
     }
 }

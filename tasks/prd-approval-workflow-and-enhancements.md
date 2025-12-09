@@ -446,6 +446,13 @@ interface AppSettings {
 - Toggle via click on section header
 - Smooth animation (CSS transition)
 
+### FR-9: Draft Handling & Restore Prompt Removal
+- Remove automatic draft restore modals and prompts such as: "Ein Entwurf wurde gefunden (Last saved 3 minutes ago). Möchten Sie diesen wiederherstellen?"
+- Drafts may still be auto-saved for convenience, but the UI must not interrupt users with a modal on load.
+- Provide a non-intrusive path to restore drafts: a "Restore Draft" option in the form actions or settings (disabled by default) or a lightweight, dismissible toast without blocking the UI.
+- Optional admin toggle: Allow enabling the restore prompt per instance, default OFF. If enabled, the prompt appears only when users have edit rights to the relevant savings category.
+- Tests: Integration test that verifies no automatic modal appears on load when a draft exists, and that manual restore is possible via a non-intrusive action.
+
 ---
 
 ## 5. Non-Goals
@@ -974,6 +981,103 @@ The feature is considered complete when:
 | Reject request | Write on requests category | Just updates status |
 | View settings | Read on `__settings__` | Anyone can view |
 | Edit settings | Write on `__settings__` | Admin only |
+
+
+
+## UI Analysis & Missing Features
+
+This section summarizes the front-end UX issues that were reported, missing features, and the recommended improvements with clear acceptance criteria.
+
+### UI Audit Summary
+- Visual Offset: The app must render below ChurchTools' blue top bar (56px). Implement spacing or CSS variable to ensure nobody sees UI elements under the CT header.
+- Missing Gear Icon: Provide a Settings gear when users have admin permission. Place it top-right within the extension container so it’s obvious and accessible.
+- Clean, Modern UI: Use simple typography, adequate whitespace, subtle shadows, and consistent iconography. Prefer button styles from CT’s design tokens. Avoid dense forms; use collapsible sections and grouped fields.
+- High-Performance Interaction: Ensure click handlers are non-blocking and preview rendering is async; show immediate feedback with spinners for long operations.
+- Keyboard UX: Ensure modal dialogs obey keyboard conventions - ESC closes modal; ENTER submits forms only when focus is on primary action; TAB navigation follows logical order; use focus trap in modals.
+- Accessible Focus & ARIA: Focus should move to dialog content when opened and restore to trigger element on close. Implement `aria-expanded`, `aria-controls`, and `aria-live` regions for dynamic updates.
+- Visual Feedback: On long operations (bulk approve, create group), show progress bars or spinner overlays and disable appropriate UI elements.
+- Error Display: Errors must be user-friendly and actionable (e.g., "No options available for this field; configure in ChurchTools").
+- Drafts UX: Remove intrusive draft restore prompt. Instead provide toast or 'Restore Draft' action that does not interrupt workflow.
+- Modal Behavior: ESC closes modals; clicking outside should close only if there are no unsaved changes; otherwise warn users.
+
+### Missing Features / UX Gaps
+- No Settings Gear for admins: Add a gear icon and modal for admin configs.
+- No per-category approval toggle: Allow admins to configure approval per data category / group type.
+- Communities are required by default: Make communities optional unless marked required in template.
+- No dynamic roles: Fetch roles based on group type to build `fixedMembers` dynamically.
+- No data-category mapping UI: Admins need mapping UI to assign per-group-type category for templates and requests.
+- No manual template migration UI: Provide an admin tool to move templates into the new category structure if desired.
+- Back/Forward navigation missing: Implement history state so the browser Back/Forward works and State is preserved.
+- No accessibility/keyboard handling in modals: Add ESC-close, ENTER-on-submit, and proper tab order.
+- Draft restore prompt is intrusive: Remove the modal prompt and replace with a non-blocking manual restore option.
+- No role-based visibility for Requests & Templates: Ensure CT data category ACLs are consulted and UI controls are toggled accordingly.
+
+### UX Acceptance Criteria
+- UX-1: Modals obey keyboard conventions: ESC closes, ENTER triggers submit only when focused on a primary action, TAB order is logical.
+- UX-2: No automatic obstructive modal appears for drafts; if drafts exist, a dismissible non-blocking option or toast is shown.
+- UX-3: Settings gear is visible to admin users and opens the settings modal with mapping options.
+- UX-4: Communities field optional by default unless marked required in a template.
+- UX-5: Role lists in the template editor are fetched dynamically based on group type selection.
+- UX-6: All long-running actions show progress and disable related UI controls.
+- UX-7: Visual design adheres to a lightweight, modern standard: high-contrast text, legible fonts, consistent spacing, and icons.
+- UX-8: Focus management & ARIA attributes implemented across interactive components to improve accessibility.
+
+---
+
+## Appendix D: Known Runtime Errors & Fixes
+
+This appendix lists the specific errors reported by users in development and the recommended fixes, plus verification steps.
+
+1) Missing Current User (Cannot read properties of undefined)
+- Observed Log: `installHook.js:1 Failed to load current user: TypeError: Cannot read properties of undefined (reading 'id')`
+- Root Cause: `churchtoolsClient.currentUser` or `currentUser.id` not guaranteed after client init; race condition or missing auth data.
+- Fix: Robustly check `currentUser` and `currentUser.id` before usage. Add a fallback for unauthenticated sessions (show friendly message or auto-login if dev mode enabled). Add retries backoff if initial client call returns undefined.
+- Tests: Unit test for `Step1Form.loadCurrentUserId` when `currentUser` is undefined; integration test for guest/unauthenticated sessions.
+
+2) Empty Options for Select/Radio Fields
+- Observed Logs include multiple entries like:
+  - `installHook.js:1 Field visibility (radioselect): no options returned`
+  - `installHook.js:1 Field defaultPostNotificationScope (select): no options returned`
+  - `installHook.js:1 Field signUpOverrideRoleId (select): no options returned`
+  - `installHook.js:1 Field defaultPostVisibility (radioselect): no options returned`
+- Root Cause: CT GroupFields API returns no options for some field IDs or the options endpoint differs for system fields. The GroupFieldsService currently assumes options always exist.
+- Fixes:
+  - Update `GroupFieldsService` to treat missing options as a valid state: include an empty array and add a debug log instead of throwing errors.
+  - Where user interaction depends on options (radio/select), render a small inline message: "No options available for this field; configure in ChurchTools" and disable the field if relevant.
+  - Add throttled retry for option retrieval in case of momentary CT API issues.
+- Tests: Unit test simulating GroupFieldsService fetching a field with no options and UI showing the placeholder message.
+
+3) Slow Click Handlers and Event Violations
+- Observed: `TemplateSelection.ts:284 [Violation] 'click' handler took 1681ms`
+- Root Cause: Synchronous heavy computations inside click handlers (e.g., template selection triggers fetching/calc on main thread).
+- Fixes:
+  - Move heavy computations off the click handler via asynchronous operations and show a spinner immediately.
+  - Debounce expensive operations (like name resolution) during template preview.
+- Tests: Measure event loop blocking by asserting click handlers return quickly and long operations are async.
+
+4) Missing Field Options in GroupFieldsService logs for `weekday` and other fields
+- Observed logs show `Field weekday (select): loaded 7 options` as expected but some fields show "no options".
+- Fix: Normalize option loading and ensure fallback values for common fields (such as `weekday`), or map missing options using a default list if CT doesn't provide them.
+
+5) KV-store: Templates not in separate per-group-type category
+- Observed: `kv-store.ts:249 Created data value in category 5: {id: 11, dataCategoryId: 5 ...}` indicates templates still being created in one category.
+- Fix: On template creation, check the `groupTypeId` and write to mapped category from settings; if no mapping, use `groupTemplateDefaultCategory` and mark for admin migration.
+- Tests: Unit test that `TemplateStore` creates entries under category mapping and that missing category triggers an admin-only warning.
+
+6) Approval Workflow Toggle Not Affecting Flow
+- Observed: `approvalWorkflowEnabled` set to true but the UI still shows a Create Group flow.
+- Fix: Add a top-level initialization check in `GroupsBuilderApp.init()` which determines initial view: if approval is enabled and user has no create rights show Request List; if approval is enabled and user has create rights show both controls (Create + Request); if approval disabled show Create flow by default.
+- Tests: Integration tests for different combinations of approval toggles and user rights.
+
+7) Communities Field Required Despite Setting
+- Observed: Communities still required in forms.
+- Fix: Ensure validation for `communityIds` follows `requiredRuntimeFields` logic; default optional unless included in required list.
+- Tests: Form validation test verifying that communities can be empty and no server call fails.
+
+8) Roles not dynamic
+- Observed: roles are static (not fetched from CT or dynamic based on group type)
+- Fix: Ensure `RolesService` and template editor fetch dynamic role list for the selected group type and adapt `fixedMembers` role IDs accordingly.
+- Tests: Unit test to verify dynamic fetching and template creation using dynamic roles.
 
 ---
 

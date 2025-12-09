@@ -20,6 +20,7 @@ import { DraftStore } from '../services/DraftStore';
 import { SettingsService } from '../services/SettingsService';
 import { RequestStore } from '../services/RequestStore';
 import { toast } from '../utils/toast-instance';
+import { ConfirmationDialog } from './ConfirmationDialog';
 import { churchtoolsClient } from '@churchtools/churchtools-client';
 
 export class Step1Form {
@@ -42,6 +43,7 @@ export class Step1Form {
     private requestStore: RequestStore;
     private approvalWorkflowEnabled: boolean = false;
     private currentUserId: number | null = null;
+    private pendingDraftData: FormData | null = null;
 
     constructor(
         formData: FormData,
@@ -95,16 +97,38 @@ export class Step1Form {
     }
 
     /**
-     * Load current user ID from ChurchTools
+     * Load current user ID from ChurchTools with retry logic
      */
     private async loadCurrentUserId(): Promise<void> {
-        try {
-            const response = await churchtoolsClient.get('/whoami') as { data: { id: number } };
-            this.currentUserId = response.data.id;
-        } catch (error) {
-            console.error('Failed to load current user:', error);
-            this.currentUserId = null;
+        const maxRetries = 3;
+        let lastError: Error | null = null;
+
+        for (let attempt = 1; attempt <= maxRetries; attempt++) {
+            try {
+                const response = await churchtoolsClient.get('/whoami') as any;
+                // Handle different response structures
+                const data = response?.data ?? response;
+                const userId = data?.id ?? data?.personId;
+                
+                if (typeof userId === 'number' && userId > 0) {
+                    this.currentUserId = userId;
+                    return;
+                } else {
+                    console.warn(`Attempt ${attempt}: Invalid user ID in response:`, data);
+                }
+            } catch (error) {
+                lastError = error instanceof Error ? error : new Error(String(error));
+                console.warn(`Attempt ${attempt} to load current user failed:`, error);
+                
+                // Wait before retry (exponential backoff)
+                if (attempt < maxRetries) {
+                    await new Promise(resolve => setTimeout(resolve, attempt * 500));
+                }
+            }
         }
+
+        console.error('Failed to load current user after all retries:', lastError);
+        this.currentUserId = null;
     }
 
     private getVisibleGroupFields(): GroupDbField[] {
@@ -356,7 +380,9 @@ export class Step1Form {
         const container = this.container?.querySelector('#communities-group') as HTMLElement;
         if (!container) return;
 
-        // Communities are only required if in requiredRuntimeFields
+        // Communities are only required if:
+        // 1. The template has requiredRuntimeFields defined AND communityIds is in the list
+        // 2. OR if requiredRuntimeFields is not defined (legacy templates), communities are NOT required by default
         const isRequired = this.template?.requiredRuntimeFields?.includes('communityIds') ?? false;
 
         if (isRequired && this.formData.communityIds.length === 0) {
@@ -381,19 +407,29 @@ export class Step1Form {
     }
 
     private isFormValid(): boolean {
-        // Helper to check if a field is required
-        const isRequired = (field: RuntimeField): boolean => {
+        // Helper to check if a field is required based on template configuration
+        const isFieldRequired = (field: RuntimeField): boolean => {
+            // Field must be a runtime field AND marked as required
+            if (!this.isRuntime(field)) return false;
             return this.template?.requiredRuntimeFields?.includes(field) ?? false;
         };
 
-        return (
-            (!!this.formData.groupName.trim() || !this.isRuntime('groupName')) &&
-            (this.formData.campusId !== null || !this.isRuntime('campusId')) &&
-            // Communities are only required if in requiredRuntimeFields
-            (this.formData.communityIds.length > 0 || !this.isRuntime('communityIds') || !isRequired('communityIds')) &&
-            (this.formData.leaderId !== null || !this.isRuntime('leaderId')) &&
-            (this.formData.groupStatusId !== null || !this.isRuntime('groupStatusId'))
-        );
+        // Group name is always required if it's a runtime field (unless pre-filled by template)
+        const groupNameValid = !this.isRuntime('groupName') || !!this.formData.groupName.trim();
+        
+        // Campus validation - required by default for runtime fields
+        const campusValid = !this.isRuntime('campusId') || this.formData.campusId !== null;
+        
+        // Communities are only required if explicitly marked as required in requiredRuntimeFields
+        const communitiesValid = !isFieldRequired('communityIds') || this.formData.communityIds.length > 0;
+        
+        // Leader is required by default for runtime fields
+        const leaderValid = !this.isRuntime('leaderId') || this.formData.leaderId !== null;
+        
+        // Group status is required by default for runtime fields
+        const statusValid = !this.isRuntime('groupStatusId') || this.formData.groupStatusId !== null;
+
+        return groupNameValid && campusValid && communitiesValid && leaderValid && statusValid;
     }
 
     private async handleSubmit(e: Event): Promise<void> {
@@ -552,19 +588,37 @@ export class Step1Form {
     }
 
     /**
-     * Check for existing draft and offer to resume
+     * Check for existing draft and show non-intrusive toast notification
      */
     private checkForDraft(): void {
         const draft = this.draftStore.loadDraft<FormData>(this.draftKey);
         if (draft) {
             const timestamp = this.draftStore.getFormattedTimestamp(draft.timestamp);
-            if (confirm(`Ein Entwurf wurde gefunden (${timestamp}). Möchten Sie diesen wiederherstellen?`)) {
-                this.formData = { ...draft.data };
-                this.customFieldValues = { ...(draft.data.groupFields || {}) };
-                this.initialFormData = { ...draft.data };
-            } else {
-                this.draftStore.deleteDraft(this.draftKey);
-            }
+            // Store draft data for later restore
+            this.pendingDraftData = draft.data;
+            // Show non-blocking toast with restore action
+            toast.showWithOptions({
+                message: `Entwurf gefunden (${timestamp})`,
+                type: 'info',
+                duration: 10000, // Show for 10 seconds
+                actionLabel: 'Wiederherstellen',
+                onAction: () => this.restoreDraft()
+            });
+        }
+    }
+
+    /**
+     * Restore draft data from pending draft
+     */
+    private restoreDraft(): void {
+        if (this.pendingDraftData) {
+            this.formData = { ...this.pendingDraftData };
+            this.customFieldValues = { ...(this.pendingDraftData.groupFields || {}) };
+            this.initialFormData = { ...this.pendingDraftData };
+            this.pendingDraftData = null;
+            // Re-render the form with restored data
+            this.render();
+            toast.showSuccess('Entwurf wiederhergestellt');
         }
     }
 
@@ -623,12 +677,23 @@ export class Step1Form {
     /**
      * Discard draft and reset to initial state
      */
-    private discardDraft(): void {
-        if (confirm('Möchten Sie den Entwurf wirklich verwerfen?')) {
+    private async discardDraft(): Promise<void> {
+        const dialog = new ConfirmationDialog();
+        const confirmed = await dialog.show({
+            title: 'Entwurf verwerfen?',
+            message: 'Möchten Sie den Entwurf wirklich verwerfen? Diese Aktion kann nicht rückgängig gemacht werden.',
+            confirmText: 'Verwerfen',
+            cancelText: 'Abbrechen',
+            isDanger: true
+        });
+
+        if (confirmed) {
             this.draftStore.deleteDraft(this.draftKey);
             this.formData = { ...this.initialFormData };
             this.hasUnsavedChanges = false;
-            window.location.reload();
+            this.pendingDraftData = null;
+            this.render();
+            toast.showSuccess('Entwurf verworfen');
         }
     }
 
