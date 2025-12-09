@@ -42,7 +42,7 @@ export class ProgressModal {
 
         this.statusText = document.createElement('p');
         this.statusText.className = 'progress-status';
-        this.statusText.textContent = 'Starting...';
+        this.statusText.textContent = 'Starten...';
 
         this.render();
     }
@@ -61,7 +61,7 @@ export class ProgressModal {
                 ${this.options.cancelable ? `
                     <div class="progress-modal-footer">
                         <button type="button" class="btn btn-secondary" data-action="cancel">
-                            Cancel
+                            Abbrechen
                         </button>
                     </div>
                 ` : ''}
@@ -120,14 +120,14 @@ export class ProgressModal {
         const percentage = total > 0 ? Math.round((current / total) * 100) : 0;
         this.progressBar.setValue(percentage);
 
-        const defaultMessage = `Processing ${current} of ${total}...`;
+        const defaultMessage = `Verarbeite ${current} von ${total}...`;
         this.statusText.textContent = statusMessage || defaultMessage;
     }
 
     /**
      * Set indeterminate state
      */
-    setIndeterminate(message: string = 'Processing...'): void {
+    setIndeterminate(message: string = 'Wird verarbeitet...'): void {
         this.progressBar.setIndeterminate(true);
         this.statusText.textContent = message;
     }
@@ -135,7 +135,7 @@ export class ProgressModal {
     /**
      * Mark as complete
      */
-    setComplete(message: string = 'Complete!'): void {
+    setComplete(message: string = 'Abgeschlossen!'): void {
         this.progressBar.setValue(100);
         this.statusText.textContent = message;
     }

@@ -1,6 +1,5 @@
 import type { GroupRequest, GroupTemplate, FormData as AppFormData } from '../models/types';
 import { RequestStore } from '../services/RequestStore';
-import { MasterDataService } from '../services/MasterDataService';
 import { GroupCreationOrchestrator } from '../services/GroupCreationOrchestrator';
 import { churchtoolsClient } from '@churchtools/churchtools-client';
 import { LoadingSpinner } from './LoadingSpinner';
@@ -29,7 +28,6 @@ export class RequestDetail {
     private onRequestProcessed?: () => void;
 
     private requestStore: RequestStore;
-    private masterDataService: MasterDataService;
     private categoryManager: CategoryManager;
 
     private request: GroupRequest | null = null;
@@ -48,7 +46,6 @@ export class RequestDetail {
         this.onRequestProcessed = props.onRequestProcessed;
 
         this.requestStore = new RequestStore();
-        this.masterDataService = new MasterDataService();
         this.categoryManager = new CategoryManager();
     }
 
@@ -69,12 +66,12 @@ export class RequestDetail {
             this.render();
         } catch (error) {
             console.error('Failed to load request:', error);
-            this.showError(error instanceof Error ? error.message : 'An unknown error occurred');
+            this.showError(error instanceof Error ? error.message : 'Ein unbekannter Fehler ist aufgetreten');
         }
     }
 
     private showLoading(): void {
-        const spinner = new LoadingSpinner('Loading request...');
+        const spinner = new LoadingSpinner('Anfrage wird geladen...');
         const spinnerEl = spinner.render();
         this.container.innerHTML = '';
         this.container.appendChild(spinnerEl);
@@ -83,7 +80,7 @@ export class RequestDetail {
     private showError(message: string): void {
         const emptyState = new EmptyState({
             icon: '❌',
-            title: 'Failed to Load Request',
+            title: 'Fehler beim Laden der Anfrage',
             description: message,
             variant: 'error'
         });
@@ -119,15 +116,15 @@ export class RequestDetail {
             this.requesterName = `${person.firstName} ${person.lastName}`;
         } catch (error) {
             console.error('Failed to load requester name:', error);
-            this.requesterName = this.request.requesterName || 'Unknown';
+            this.requesterName = this.request.requesterName || 'Unbekannt';
         }
     }
 
     private showNotFound(): void {
         const emptyState = new EmptyState({
             icon: '🔍',
-            title: 'Request Not Found',
-            description: 'The requested group creation request could not be found.'
+            title: 'Anfrage nicht gefunden',
+            description: 'Die angeforderte Gruppenanfrage konnte nicht gefunden werden.'
         });
         this.container.innerHTML = '';
         this.container.appendChild(emptyState.render());
@@ -159,16 +156,16 @@ export class RequestDetail {
         return `
             <div class="request-detail-header">
                 <button class="btn-back" data-action="back">
-                    ← Back to Requests
+                    ← Zurück zu Anfragen
                 </button>
                 <div class="header-info">
                     <div class="header-top">
-                        <h2>Request Details</h2>
+                        <h2>Anfragedetails</h2>
                         <span class="status-badge ${statusClass}">${statusLabel}</span>
                     </div>
                     <div class="header-meta">
                         <span class="request-id">ID: ${this.request.id}</span>
-                        <span class="request-date">Created: ${requestDate}</span>
+                        <span class="request-date">Erstellt: ${requestDate}</span>
                     </div>
                 </div>
             </div>
@@ -183,7 +180,7 @@ export class RequestDetail {
 
         return `
             <div class="request-section">
-                <h3>Requester</h3>
+                <h3>Antragsteller</h3>
                 <div class="section-content">
                     <a href="${personUrl}" target="_blank" class="requester-link">
                         ${this.requesterName}
@@ -198,14 +195,14 @@ export class RequestDetail {
 
         return `
             <div class="request-section">
-                <h3>Template Information</h3>
+                <h3>Vorlageninformationen</h3>
                 <div class="section-content">
                     <div class="info-row">
-                        <span class="label">Template:</span>
+                        <span class="label">Vorlage:</span>
                         <span class="value">${this.template.name}</span>
                     </div>
                     <div class="info-row">
-                        <span class="label">Group Type:</span>
+                        <span class="label">Gruppentyp:</span>
                         <span class="value">${this.groupTypeName}</span>
                     </div>
                 </div>
@@ -218,7 +215,7 @@ export class RequestDetail {
 
         return `
             <div class="request-section">
-                <h3>Field Values</h3>
+                <h3>Feldwerte</h3>
                 ${this.isEditMode ? this.renderEditableFields() : this.renderReadOnlyFields()}
             </div>
         `;
@@ -232,7 +229,7 @@ export class RequestDetail {
         
         if (formData.groupName) {
             fields.push({
-                label: 'Group Name',
+                label: 'Gruppenname',
                 value: formData.groupName as string,
                 isRuntime: true
             });
@@ -248,7 +245,7 @@ export class RequestDetail {
 
         if (formData.leaderId) {
             fields.push({
-                label: 'Leader',
+                label: 'Leiter',
                 value: `Person ID: ${formData.leaderId}`,
                 isRuntime: true
             });
@@ -256,7 +253,7 @@ export class RequestDetail {
 
         if (formData.hubLeaderId) {
             fields.push({
-                label: 'Hub Leader',
+                label: 'Hub-Leiter',
                 value: `Person ID: ${formData.hubLeaderId}`,
                 isRuntime: true
             });
@@ -264,15 +261,15 @@ export class RequestDetail {
 
         if (formData.targetGroupId) {
             fields.push({
-                label: 'Target Group',
-                value: `Target Group ID: ${formData.targetGroupId}`,
+                label: 'Zielgruppe',
+                value: `Zielgruppen ID: ${formData.targetGroupId}`,
                 isRuntime: true
             });
         }
 
         if (formData.weekday !== undefined && formData.weekday !== null) {
             fields.push({
-                label: 'Weekday',
+                label: 'Wochentag',
                 value: this.resolveWeekdayName(formData.weekday as number),
                 isRuntime: true
             });
@@ -280,22 +277,22 @@ export class RequestDetail {
 
         if (formData.meetingTime) {
             fields.push({
-                label: 'Meeting Time',
+                label: 'Treffzeit',
                 value: formData.meetingTime as string,
                 isRuntime: true
             });
         }
 
         fields.push({
-            label: 'Campus (Template)',
+            label: 'Campus (Vorlage)',
             value: `Campus ID: ${this.template.campusId}`,
             isRuntime: false
         });
 
         if (this.template.ageGroupIds && this.template.ageGroupIds.length > 0) {
             fields.push({
-                label: 'Age Groups (Template)',
-                value: this.template.ageGroupIds.map(id => `Age Group ${id}`).join(', '),
+                label: 'Altersgruppen (Vorlage)',
+                value: this.template.ageGroupIds.map(id => `Altersgruppe ${id}`).join(', '),
                 isRuntime: false
             });
         }
@@ -306,7 +303,7 @@ export class RequestDetail {
                     <div class="field-row ${field.isRuntime ? 'runtime-field' : 'template-field'}">
                         <span class="field-label">${field.label}</span>
                         <span class="field-value">${field.value}</span>
-                        ${field.isRuntime ? '<span class="field-badge">Runtime</span>' : '<span class="field-badge">Template</span>'}
+                        ${field.isRuntime ? '<span class="field-badge">Laufzeit</span>' : '<span class="field-badge">Vorlage</span>'}
                     </div>
                 `).join('')}
             </div>
@@ -318,12 +315,12 @@ export class RequestDetail {
             <div class="section-content">
                 <form class="edit-fields-form">
                     <div class="form-group">
-                        <label>Group Name</label>
+                        <label>Gruppenname</label>
                         <input type="text" class="form-control" name="groupName" 
                             value="${this.editableData.groupName || ''}" />
                     </div>
                     <div class="form-group">
-                        <label>Meeting Time</label>
+                        <label>Treffzeit</label>
                         <input type="time" class="form-control" name="meetingTime"
                             value="${this.editableData.meetingTime || ''}" />
                     </div>
@@ -350,16 +347,16 @@ export class RequestDetail {
         const canReject = isPending && this.canApproveReject;
 
         return `
-            ${canEdit ? '<button class="btn btn-secondary" data-action="edit">Edit Request</button>' : ''}
-            ${canApprove ? '<button class="btn btn-primary" data-action="approve">Approve & Create Group</button>' : ''}
-            ${canReject ? '<button class="btn btn-danger" data-action="reject">Reject Request</button>' : ''}
+            ${canEdit ? '<button class="btn btn-secondary" data-action="edit">Anfrage bearbeiten</button>' : ''}
+            ${canApprove ? '<button class="btn btn-primary" data-action="approve">Genehmigen & Gruppe erstellen</button>' : ''}
+            ${canReject ? '<button class="btn btn-danger" data-action="reject">Anfrage ablehnen</button>' : ''}
         `;
     }
 
     private renderEditActions(): string {
         return `
-            <button class="btn btn-secondary" data-action="cancel-edit">Cancel</button>
-            <button class="btn btn-primary" data-action="save-edit">Save Changes</button>
+            <button class="btn btn-secondary" data-action="cancel-edit">Abbrechen</button>
+            <button class="btn btn-primary" data-action="save-edit">Änderungen speichern</button>
         `;
     }
 
@@ -413,30 +410,30 @@ export class RequestDetail {
             // Note: updateRequestStatus only changes status, not formData
             // For now, we skip persisting edits until a proper update method is added
             // TODO: Add RequestStore.updateRequest method for editing form data
-            toast.showWarning('Editing request data not yet implemented');
+            toast.showWarning('Bearbeiten von Anfragedaten noch nicht implementiert');
             
             this.request = await this.requestStore.getRequest(this.request.id, this.groupTypeId);
             this.isEditMode = false;
             this.render();
 
-            toast.showSuccess('Request updated successfully');
+            toast.showSuccess('Anfrage erfolgreich aktualisiert');
         } catch (error) {
             console.error('Failed to save request:', error);
-            toast.showError('Failed to save changes: ' + (error instanceof Error ? error.message : 'Unknown error'));
+            toast.showError('Fehler beim Speichern: ' + (error instanceof Error ? error.message : 'Unbekannter Fehler'));
         }
     }
 
     private async handleApprove(): Promise<void> {
         if (!this.request || !this.template) return;
 
-        const groupName = this.request.formData.groupName || 'Unnamed Group';
+        const groupName = this.request.formData.groupName || 'Unbenannte Gruppe';
         
         const dialog = new ConfirmationDialog();
         const confirmed = await dialog.show({
-            title: 'Create Group from Request?',
-            message: `This will create a group named "${groupName}" and mark this request as approved.`,
-            confirmText: 'Create Group',
-            cancelText: 'Cancel'
+            title: 'Gruppe aus Anfrage erstellen?',
+            message: `Dies erstellt eine Gruppe mit dem Namen "${groupName}" und markiert diese Anfrage als genehmigt.`,
+            confirmText: 'Gruppe erstellen',
+            cancelText: 'Abbrechen'
         });
 
         if (!confirmed) return;
@@ -466,7 +463,7 @@ export class RequestDetail {
 
             const ctBaseUrl = window.location.origin;
             const groupUrl = `${ctBaseUrl}/?q=churchdb#/GroupView/searchEntry:${createdGroupId}`;
-            toast.showSuccess(`Group created successfully! <a href="${groupUrl}" target="_blank">View Group</a>`);
+            toast.showSuccess(`Gruppe erfolgreich erstellt! <a href="${groupUrl}" target="_blank">Gruppe anzeigen</a>`);
 
             if (this.onRequestProcessed) {
                 this.onRequestProcessed();
@@ -474,7 +471,7 @@ export class RequestDetail {
             this.onBack();
         } catch (error) {
             console.error('Failed to create group:', error);
-            toast.showError('Failed to create group: ' + (error instanceof Error ? error.message : 'Unknown error'));
+            toast.showError('Fehler beim Erstellen der Gruppe: ' + (error instanceof Error ? error.message : 'Unbekannter Fehler'));
             this.render();
         }
     }
@@ -484,10 +481,10 @@ export class RequestDetail {
 
         const dialog = new ConfirmationDialog();
         const confirmed = await dialog.show({
-            title: 'Reject Request?',
-            message: 'This will mark this request as rejected. This action cannot be undone.',
-            confirmText: 'Reject',
-            cancelText: 'Cancel',
+            title: 'Anfrage ablehnen?',
+            message: 'Dies markiert diese Anfrage als abgelehnt. Diese Aktion kann nicht rückgängig gemacht werden.',
+            confirmText: 'Ablehnen',
+            cancelText: 'Abbrechen',
             isDanger: true
         });
 
@@ -504,7 +501,7 @@ export class RequestDetail {
                 currentUserId
             );
 
-            toast.showSuccess('Request rejected');
+            toast.showSuccess('Anfrage abgelehnt');
 
             if (this.onRequestProcessed) {
                 this.onRequestProcessed();
@@ -512,12 +509,12 @@ export class RequestDetail {
             this.onBack();
         } catch (error) {
             console.error('Failed to reject request:', error);
-            toast.showError('Failed to reject request: ' + (error instanceof Error ? error.message : 'Unknown error'));
+            toast.showError('Fehler beim Ablehnen: ' + (error instanceof Error ? error.message : 'Unbekannter Fehler'));
         }
     }
 
     private resolveWeekdayName(weekday: number): string {
-        const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-        return weekdays[weekday] || `Weekday ${weekday}`;
+        const weekdays = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+        return weekdays[weekday] || `Wochentag ${weekday}`;
     }
 }
