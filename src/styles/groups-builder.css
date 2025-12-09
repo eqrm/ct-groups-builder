@@ -3545,3 +3545,154 @@ textarea::placeholder {
 .collapsible-content .collapsible-section {
     margin-left: var(--spacing-2);
 }
+
+/* Subsection headers within collapsible sections */
+.subsection-header {
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-secondary);
+    margin: var(--space-lg) 0 var(--space-md) 0;
+    padding-bottom: var(--space-sm);
+    border-bottom: 1px solid var(--color-border);
+}
+
+/* Section content styling */
+.naming-scheme-section-content,
+.fixed-members-section-content,
+.runtime-fields-section-content {
+    width: 100%;
+}
+
+/* Override nested component headers within collapsible sections */
+.collapsible-content .naming-scheme-editor h3,
+.collapsible-content .fixed-members-editor h3,
+.collapsible-content .runtime-fields-selector h3 {
+    display: none; /* Hide duplicate headers since section title is already shown */
+}
+
+/* Ensure proper spacing in collapsible sections */
+.collapsible-content .form-group:last-child {
+    margin-bottom: 0;
+}
+
+/* Template editor specific collapsible styling */
+.template-editor .collapsible-section {
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    margin-bottom: var(--space-md);
+}
+
+.template-editor .collapsible-header {
+    background: var(--color-bg-secondary);
+    padding: var(--space-md) var(--space-lg);
+    border-radius: var(--radius-lg);
+}
+
+.template-editor .collapsible-section[open] .collapsible-header {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.template-editor .collapsible-content {
+    padding: var(--space-lg);
+}
+
+.template-editor .collapsible-title {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+}
+
+/* Action buttons outside collapsible sections */
+.template-editor .template-form-buttons {
+    margin-top: var(--space-xl);
+    padding-top: var(--space-lg);
+    border-top: 2px solid var(--color-border);
+}
+
+/* ========================================================================
+   Step Navigation Component
+   ======================================================================== */
+
+.step-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-md) 0;
+    margin-top: var(--space-lg);
+    border-top: 1px solid var(--color-border);
+    gap: var(--space-md);
+}
+
+.step-nav-back,
+.step-nav-next {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-width: 100px;
+}
+
+.step-nav-back {
+    justify-content: flex-start;
+}
+
+.step-nav-next {
+    justify-content: flex-end;
+}
+
+.step-nav-indicator {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+    flex-shrink: 0;
+}
+
+.step-navigation .btn-icon {
+    font-size: var(--font-size-lg);
+    line-height: 1;
+}
+
+.step-navigation .btn-spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+}
+
+/* Responsive adjustments */
+@media (max-width: 480px) {
+    .step-navigation {
+        flex-direction: column;
+        gap: var(--space-sm);
+    }
+
+    .step-nav-back,
+    .step-nav-next {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .step-nav-indicator {
+        order: -1;
+    }
+}
+
+/* Required Fields Section in Template Editor */
+.required-fields-section {
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--space-lg);
+}
+
+.required-fields-section h3 {
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    margin-bottom: var(--space-xs);
+}
+
+.required-fields-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--space-xs) var(--space-md);
+}

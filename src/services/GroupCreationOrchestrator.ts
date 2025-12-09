@@ -57,8 +57,12 @@ export class GroupCreationOrchestrator {
             const resolvedGroupCategoryId = await this.resolveGroupCategoryId(template?.groupCategoryId ?? GROUP_CONFIG.GROUP_CATEGORY_ID);
             const resolvedGroupTypeId = await this.resolveGroupTypeId(template?.groupTypeId ?? GROUP_CONFIG.GROUP_TYPE_ID);
 
-            // Determine age groups (communities)
-            const mergedAgeGroupIds = Array.from(new Set([...(template?.ageGroupIds || []), ...formData.communityIds]));
+            // Determine age groups (communities) - merge template + form values, handle optional
+            const mergedAgeGroupIds = Array.from(new Set([
+                ...(template?.ageGroupIds || []),
+                ...(template?.communityIds || []),
+                ...(formData.communityIds || [])
+            ])).filter((id): id is number => id !== null && id !== undefined);
 
             const targetGroupId = formData.targetGroupId ?? template?.targetGroupId ?? null;
             const weekday = formData.weekday ?? template?.weekday ?? null;
@@ -70,8 +74,20 @@ export class GroupCreationOrchestrator {
                 ...(formData.groupFields || {}),
             });
 
-            // Determine parent group - use template or default
-            const parentGroupId = template?.parentGroupId !== undefined ? template.parentGroupId : GROUP_CONFIG.PARENT_GROUP_ID;
+            // Determine parent groups - use template array or legacy single ID, fallback to default
+            const parentGroupIds: number[] = (() => {
+                // Prefer parentGroupIds array from template
+                if (template?.parentGroupIds && template.parentGroupIds.length > 0) {
+                    return [...template.parentGroupIds];
+                }
+                // Fallback to legacy parentGroupId
+                if (template?.parentGroupId !== undefined) {
+                    return [template.parentGroupId];
+                }
+                // Default from config
+                return GROUP_CONFIG.DEFAULT_PARENT_GROUP_IDS || 
+                       (GROUP_CONFIG.PARENT_GROUP_ID !== undefined ? [GROUP_CONFIG.PARENT_GROUP_ID] : []);
+            })();
 
             // Determine child group IDs - use template or default, ensure numeric
             const flowGroupIds = (template?.childGroupIds && template.childGroupIds.length > 0
@@ -174,9 +190,24 @@ export class GroupCreationOrchestrator {
                 estimateText: 'Ca. 4 Sekunden',
             });
 
-            // Step 7: Set parent group (eGroups or from template)
-            console.log('Setting parent group...');
-            await GroupsService.setParentGroup(createdGroup.id, parentGroupId);
+            // Step 7: Set parent groups (can be multiple)
+            console.log('Setting parent groups...');
+            const parentSetFailures: number[] = [];
+            for (const parentId of parentGroupIds) {
+                try {
+                    await GroupsService.setParentGroup(createdGroup.id, parentId);
+                } catch (error) {
+                    console.warn(`Failed to set parent group ${parentId}:`, error);
+                    parentSetFailures.push(parentId);
+                }
+            }
+            if (parentSetFailures.length > 0 && parentSetFailures.length === parentGroupIds.length) {
+                // All parent assignments failed
+                throw new Error(`Elterngruppen-Zuordnung fehlgeschlagen für alle Gruppen: ${parentSetFailures.join(', ')}`);
+            } else if (parentSetFailures.length > 0) {
+                // Some succeeded, some failed - warn but continue
+                console.warn(`Some parent group assignments failed: ${parentSetFailures.join(', ')}`);
+            }
 
             // Step 8: Set this group as parent for all Flow groups
             console.log('Setting this group as parent for Flow groups...');

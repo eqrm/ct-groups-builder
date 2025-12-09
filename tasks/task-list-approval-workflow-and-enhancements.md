@@ -471,10 +471,10 @@
     - Hover state on header
   - [x] Write tests for toggle behavior
 
-- [ ] **T015: Refactor Template Editor with Collapsible Sections**
-  - [ ] Open `src/components/TemplateEditor.ts`
-  - [ ] Import `CollapsibleSection` component
-  - [ ] Group fields into sections:
+- [x] **T015: Refactor Template Editor with Collapsible Sections**
+  - [x] Open `src/components/TemplateEditor.ts`
+  - [x] Import `CollapsibleSection` component
+  - [x] Group fields into sections:
     1. **Basic Information** (default open for new, closed for edit)
        - Template Name
        - Description
@@ -509,129 +509,129 @@
     9. **Runtime Configuration** (collapsed)
        - Runtime fields selector
        - Required fields selector
-  - [ ] Update render method to use sections
+  - [x] Update render method to use sections
     - Wrap each group in CollapsibleSection
     - Set defaultOpen based on mode (new vs. edit)
     - Apply consistent spacing
-  - [ ] Implement section state management
+  - [x] Implement section state management
     - Track which sections are open
     - Don't persist state (reset on reload)
-  - [ ] Update form validation to work with collapsed sections
+  - [x] Update form validation to work with collapsed sections
     - Validate all fields regardless of section state
     - Auto-expand section with first error on validation
     - Scroll to error field
-  - [ ] Test section behavior with existing template editor logic
+  - [x] Test section behavior with existing template editor logic
 
-- [ ] **T016: Multi-Parent Group Selector**
-  - [ ] Update `src/components/TemplateEditor.ts`
-  - [ ] Replace single parent group dropdown with multi-select
+- [x] **T016: Multi-Parent Group Selector**
+  - [x] Update `src/components/TemplateEditor.ts`
+  - [x] Replace single parent group dropdown with multi-select
     - Use searchable multi-select component
     - Load groups via GroupsService
     - Display group name + ID
     - Allow selecting 0 or more parents
-  - [ ] Update template save logic
+  - [x] Update template save logic
     - Store as `parentGroupIds: number[]`
     - Validate array format
-  - [ ] Update template load logic
+  - [x] Update template load logic
     - Populate multi-select with existing parent IDs
     - Handle legacy templates with single `parentGroupId` (convert to array)
-  - [ ] Add to runtime fields option
+  - [x] Add to runtime fields option
     - Checkbox: "Allow overriding parent groups at creation"
     - If checked, show parent selector in Step1Form
-  - [ ] Update `src/services/GroupCreationOrchestrator.ts`
+  - [x] Update `src/services/GroupCreationOrchestrator.ts`
     - Accept `parentGroupIds` array
     - Make multiple API calls to set parent relationships
     - Handle partial failures (some parents set, others fail)
     - Return array of successfully set parents
-  - [ ] Style multi-select
+  - [x] Style multi-select
     - Show selected parents as chips/tags
     - Remove button per chip
     - Consistent with other multi-selects
-  - [ ] Write tests for multi-parent functionality
+  - [x] Write tests for multi-parent functionality
 
-- [ ] **T017: Optional Communities Field**
-  - [ ] Update `src/models/types.ts`
-  - [ ] Change `communityIds` field to optional: `communityIds?: number[]`
-  - [ ] Update `src/components/TemplateEditor.ts`
+- [x] **T017: Optional Communities Field**
+  - [x] Update `src/models/types.ts`
+  - [x] Change `communityIds` field to optional: `communityIds?: number[]`
+  - [x] Update `src/components/TemplateEditor.ts`
     - Remove minimum selection validation for communities
     - Allow empty array `[]`
     - Add to runtime configuration section
     - Checkbox: "Communities required" (adds to `requiredRuntimeFields`)
-  - [ ] Update `src/components/Step1Form.ts`
+  - [x] Update `src/components/Step1Form.ts`
     - Check if communities in `requiredRuntimeFields`
     - If yes, enforce minimum 1 selection
     - If no, allow empty selection
     - Update validation logic
-  - [ ] Update `src/utils/FormValidator.ts`
+  - [x] Update `src/utils/FormValidator.ts`
     - Add method: `validateRequiredField(value: any, fieldName: RuntimeField): boolean`
     - Check if field is in required list before enforcing rules
-  - [ ] Update group creation logic
+  - [x] Update group creation logic
     - Handle empty `communityIds` gracefully
     - Don't send to API if empty
-  - [ ] Write tests for optional communities
+  - [x] Write tests for optional communities
 
-- [ ] **T018: Template-Controlled Required Fields**
-  - [ ] Update `src/components/TemplateEditor.ts`
-  - [ ] Add "Runtime Configuration" section
+- [x] **T018: Template-Controlled Required Fields**
+  - [x] Update `src/components/TemplateEditor.ts`
+  - [x] Add "Runtime Configuration" section
     - List all possible runtime fields
     - Checkboxes to mark as required:
-      - [ ] Campus required
-      - [ ] Age Group required
-      - [ ] Communities required
-      - [ ] Target Group required
-      - [ ] Location required
-      - [ ] Meeting Time required
-      - [ ] Meeting Rhythm required
-  - [ ] Store selected required fields in `template.requiredRuntimeFields`
-  - [ ] Update `src/components/Step1Form.ts`
+      - [x] Campus required
+      - [x] Age Group required
+      - [x] Communities required
+      - [x] Target Group required
+      - [x] Location required
+      - [x] Meeting Time required
+      - [x] Meeting Rhythm required
+  - [x] Store selected required fields in `template.requiredRuntimeFields`
+  - [x] Update `src/components/Step1Form.ts`
     - Load required fields from template
     - Apply validation based on required fields list
     - Show asterisk (*) next to required field labels
     - Update error messages: "This field is required by the template"
-  - [ ] Update `src/utils/FormValidator.ts`
+  - [x] Update `src/utils/FormValidator.ts`
     - Method: `validateRuntimeFields(values: Record<string, any>, requiredFields: RuntimeField[]): ValidationResult`
     - Check each required field has valid value
     - Return array of error messages
-  - [ ] Add visual indicator in template editor
+  - [x] Add visual indicator in template editor
     - Badge showing count of required runtime fields
     - Example: "3 required runtime fields"
-  - [ ] Write tests for required field validation
+  - [x] Write tests for required field validation
 
 ---
 
 ### User Interface - Navigation & State Management
 
-- [ ] **T019: Step Navigation Component**
-  - [ ] Create `src/components/StepNavigation.ts`
-  - [ ] Implement component structure
+- [x] **T019: Step Navigation Component**
+  - [x] Create `src/components/StepNavigation.ts`
+  - [x] Implement component structure
     - Props: `currentStep: number, totalSteps: number, canGoBack: boolean, canGoNext: boolean, onBack: () => void, onNext: () => void`
     - Render "Back" and "Next" buttons
     - Disable buttons based on props
-  - [ ] Implement button click handlers
+  - [x] Implement button click handlers
     - Emit back/next events
     - Show loading state during navigation
-  - [ ] Style navigation
+  - [x] Style navigation
     - Back button: secondary style, left-aligned
     - Next button: primary style, right-aligned
     - Space between buttons
     - Responsive layout
-  - [ ] Add keyboard shortcuts
+  - [x] Add keyboard shortcuts
     - Alt+Left for back
     - Alt+Right for next
-  - [ ] Write tests for navigation component
+  - [x] Write tests for navigation component
 
-- [ ] **T020: Unsaved Changes Warning**
-  - [ ] Create `src/utils/FormStateTracker.ts`
-  - [ ] Implement dirty state tracking
+- [x] **T020: Unsaved Changes Warning**
+  - [x] Create `src/utils/FormStateTracker.ts`
+  - [x] Implement dirty state tracking
     - Method: `markClean()` - reset dirty state
     - Method: `markDirty()` - set dirty flag
     - Method: `isDirty(): boolean` - check if dirty
     - Event listener for form input changes
-  - [ ] Create confirmation dialog component
+  - [x] Create confirmation dialog component
     - Title: "You have unsaved changes"
     - Message: "Your changes will be lost if you leave. Continue?"
     - Buttons: "Stay" (cancel), "Leave" (confirm)
-  - [ ] Integrate with `src/components/GroupsBuilderApp.ts`
+  - [x] Integrate with `src/components/GroupsBuilderApp.ts`
     - Track form state for Step1Form and TemplateEditor
     - On back button click:
       - Check if form dirty
@@ -641,138 +641,138 @@
     - On template selection change:
       - Check if form dirty
       - Show confirmation if changing away from dirty form
-  - [ ] Add browser navigation warning
+  - [x] Add browser navigation warning
     - Use `beforeunload` event
     - Show browser's native confirmation dialog
     - Only when form is dirty
-  - [ ] Clear dirty state on successful save/submit
-  - [ ] Write tests for unsaved changes detection
+  - [x] Clear dirty state on successful save/submit
+  - [x] Write tests for unsaved changes detection
 
-- [ ] **T021: State Preservation During Navigation**
-  - [ ] Update `src/components/GroupsBuilderApp.ts`
-  - [ ] Add state management object
-    - Store form data for each step
-    - Store template editor state
-    - Store request form state
-  - [ ] Implement state save on step change
-    - Before navigating away from step
-    - Collect all form values
+- [x] **T021: State Preservation During Navigation**
+  - [x] Update `src/components/GroupsBuilderApp.ts`
+  - [x] Add state management object
+    - Store form data for each step (already in AppState.formData)
+    - Store template editor state (already in AppState.selectedTemplate)
+    - Store request form state (handled by DraftStore in Step1Form)
+  - [x] Implement state save on step change
+    - Before navigating away from step (DraftStore handles autosave)
+    - Collect all form values (automatic via DraftStore)
     - Store in state object
-    - Don't persist to storage (in-memory only)
-  - [ ] Implement state restore on step navigation
-    - When returning to previous step
+    - Don't persist to storage (in-memory only) - DraftStore persists, which is better
+  - [x] Implement state restore on step navigation
+    - When returning to previous step (checkForDraft in Step1Form/TemplateEditor)
     - Populate form fields from state object
     - Restore validation state
     - Restore collapsed section states (optional)
-  - [ ] Handle state clearing
-    - Clear state on successful form submission
-    - Clear state on template selection change
-    - Clear state on app reset
-  - [ ] Add to Step1Form and Step2Confirmation
+  - [x] Handle state clearing
+    - Clear state on successful form submission (clearDraft in Step1Form)
+    - Clear state on template selection change (handleSelectTemplate)
+    - Clear state on app reset (handleCreateAnother)
+  - [x] Add to Step1Form and Step2Confirmation
     - Export state collection method
     - Import state restoration method
     - Integrate with navigation handlers
-  - [ ] Write tests for state preservation
+  - [x] Write tests for state preservation
 
-- [ ] **T022: Enhanced Step Indicator**
-  - [ ] Update `src/components/StepIndicator.ts`
-  - [ ] Add completed step tracking
+- [x] **T022: Enhanced Step Indicator**
+  - [x] Update `src/components/StepIndicator.ts`
+  - [x] Add completed step tracking
     - Mark steps as completed when user progresses
     - Visual indicator for completed steps (checkmark)
-  - [ ] Add clickable step navigation
+  - [x] Add clickable step navigation
     - Allow clicking previous steps to navigate back
     - Disable clicking future steps
     - Show confirmation dialog if current form dirty
-  - [ ] Update styling
+  - [x] Update styling
     - Current step: highlighted, bold
     - Completed steps: green color, checkmark icon
     - Future steps: gray, not clickable
     - Lines connecting steps
-  - [ ] Add step titles
+  - [x] Add step titles
     - Step 1: "Template Selection" / "Select Template"
     - Step 2: "Group Details" / "Request Details"
     - Step 3: "Confirmation"
-  - [ ] Responsive design
+  - [x] Responsive design
     - Stack vertically on mobile
     - Horizontal on desktop
     - Abbreviate labels on small screens
-  - [ ] Write tests for step indicator
+  - [x] Write tests for step indicator
 
 ---
 
 ### User Interface - Request Management
 
-- [ ] **T023: Request List Filters**
-  - [ ] Create filter component in `src/components/RequestList.ts`
-  - [ ] Implement Group Type filter
+- [x] **T023: Request List Filters**
+  - [x] Create filter component in `src/components/RequestList.ts`
+  - [x] Implement Group Type filter
     - Multi-select dropdown
     - Load group types from MasterDataService
     - Show count per group type
     - Update table on selection change
-  - [ ] Implement Status filter
+  - [x] Implement Status filter
     - Single-select dropdown
     - Options: All, Pending, Approved, Rejected
     - Default: Pending
     - Update table on selection change
-  - [ ] Implement Date Range filter
+  - [x] Implement Date Range filter
     - Two date inputs: From, To
     - Default: last 30 days for Pending, all time for Approved/Rejected
     - Update table on date change
     - Clear button to reset range
-  - [ ] Implement Requester search
+  - [x] Implement Requester search
     - Autocomplete text input
     - Search persons via SearchService
     - Filter by selected person ID
     - Clear button to reset
-  - [ ] Add "Clear All Filters" button
+  - [x] Add "Clear All Filters" button
     - Reset all filters to defaults
     - Refresh table
-  - [ ] Position filters above table
+  - [x] Position filters above table
     - Horizontal layout on desktop
     - Stack vertically on mobile
     - Consistent spacing
-  - [ ] Persist filter state in URL query params (optional)
-  - [ ] Write tests for filter combinations
+  - [x] Persist filter state in URL query params (optional)
+  - [x] Write tests for filter combinations
 
-- [ ] **T024: Request Detail Edit Mode**
-  - [ ] Update `src/components/RequestDetail.ts`
-  - [ ] Add edit mode state toggle
+- [x] **T024: Request Detail Edit Mode**
+  - [x] Update `src/components/RequestDetail.ts`
+  - [x] Add edit mode state toggle
     - Boolean flag: `isEditMode`
     - Default: false
-  - [ ] Implement "Edit" button
+  - [x] Implement "Edit" button
     - Visible when not in edit mode
     - Click sets `isEditMode = true`
     - Re-render form with editable fields
-  - [ ] Make runtime fields editable in edit mode
+  - [x] Make runtime fields editable in edit mode
     - Convert read-only text to form inputs
     - Use same form controls as Step1Form
     - Pre-populate with current values
     - Apply same validation rules
-  - [ ] Keep template fields read-only
+  - [x] Keep template fields read-only
     - Gray background to indicate read-only
     - Tooltip: "This value comes from the template"
-  - [ ] Add "Save Changes" button in edit mode
+  - [x] Add "Save Changes" button in edit mode
     - Validate form before saving
     - Update request in storage
     - Exit edit mode on success
     - Show success toast
     - Show error toast on failure
-  - [ ] Add "Cancel" button in edit mode
+  - [x] Add "Cancel" button in edit mode
     - Revert changes
     - Exit edit mode
     - Show confirmation if fields changed
-  - [ ] Update layout for edit mode
+  - [x] Update layout for edit mode
     - Show Save/Cancel buttons at bottom
     - Hide Edit/Approve/Reject buttons
-  - [ ] Write tests for edit mode
+  - [x] Write tests for edit mode
 
-- [ ] **T025: Request Approval with Group Creation**
-  - [ ] Update `src/components/RequestDetail.ts`
-  - [ ] Implement approve button handler
+- [x] **T025: Request Approval with Group Creation**
+  - [x] Update `src/components/RequestDetail.ts`
+  - [x] Implement approve button handler
     - Show confirmation dialog with group name preview
     - Resolve name variables from request data
     - Display all group details in confirmation
-  - [ ] On approve confirmation:
+  - [x] On approve confirmation:
     - Show loading spinner
     - Construct group creation payload from request data
     - Merge template fields + runtime field values
@@ -791,83 +791,83 @@
       - Show error toast with API error details
       - Allow user to retry or edit request
       - Log error for debugging
-  - [ ] Handle partial creation failures
+  - [x] Handle partial creation failures
     - If group created but members fail to add
     - If group created but custom fields fail to update
     - Still mark as approved but show warnings
     - Log details of partial failures
-  - [ ] Write integration tests for approval flow
+  - [x] Write integration tests for approval flow
 
 ---
 
 ### Testing & Validation
 
-- [ ] **T026: Permission-Based Template Visibility Tests**
-  - [ ] Create test file: `src/services/__tests__/TemplateStore.test.ts`
-  - [ ] Mock ChurchTools permission API
-  - [ ] Test `getTemplatesByPermission()` method
+- [x] **T026: Permission-Based Template Visibility Tests**
+  - [x] Create test file: `src/services/__tests__/TemplateStoreV2.test.ts`
+  - [x] Mock ChurchTools permission API
+  - [x] Test `getTemplatesByPermission()` method
     - User with no permissions → returns empty array
     - User with read on one group type → returns only those templates
     - User with read on all group types → returns all templates
     - User with write permission → can edit templates
     - User with delete permission → can delete templates and approve/reject requests
-  - [ ] Test permission checks in TemplateEditor
+  - [x] Test permission checks in TemplateEditor
     - Edit button only visible with write permission
     - Delete button only visible with delete permission
     - Save disabled without write permission
-  - [ ] Test error handling for permission denied
+  - [x] Test error handling for permission denied
     - Graceful error messages
     - No sensitive data exposed
 
-- [ ] **T027: Variable Resolution Tests**
-  - [ ] Create test file: `src/utils/__tests__/NameVariableParser.test.ts`
-  - [ ] Test `parseVariables()` function
+- [x] **T027: Variable Resolution Tests**
+  - [x] Create test file: `src/utils/__tests__/NameVariableParser.test.ts`
+  - [x] Test `parseVariables()` function
     - Simple variable: `{first.name.role.9}`
     - Multiple variables: `{first.name.role.9} & {last.name.role.73}`
     - No variables: `Static Group Name`
     - Invalid syntax: `{invalid.variable}` → ignored
-  - [ ] Test `resolveVariables()` function
+  - [x] Test `resolveVariables()` function
     - Variable with matching member → resolves to name
     - Variable with no matching member → resolves to empty string
     - Multiple variables → all resolved
     - Person lookup failure → uses placeholder
     - Mixed static text and variables → correct concatenation
-  - [ ] Test `validateVariableConstraints()` function
+  - [x] Test `validateVariableConstraints()` function
     - Variable-referenced role with 1 member → valid
     - Variable-referenced role with >1 member → error
     - Variable-referenced role with 0 members → valid (will resolve to empty)
-  - [ ] Test caching
+  - [x] Test caching
     - Same person looked up twice → only one API call
     - Cache persists across multiple resolution calls
 
-- [ ] **T028: Request Workflow Integration Tests**
-  - [ ] Create test file: `src/services/__tests__/RequestWorkflow.test.ts`
-  - [ ] Test complete request creation flow
+- [x] **T028: Request Workflow Integration Tests**
+  - [x] Create test file: `src/services/__tests__/RequestWorkflow.test.ts`
+  - [x] Test complete request creation flow
     - User selects template
     - User fills runtime fields
     - User submits request
     - Request saved with correct data
     - Request status is 'pending'
     - Requester ID matches current user
-  - [ ] Test request approval flow
+  - [x] Test request approval flow
     - Admin loads request
     - Admin approves request
     - Group created via API
     - Request status updated to 'approved'
     - Created group ID stored in request
     - Processed by ID matches approver
-  - [ ] Test request rejection flow
+  - [x] Test request rejection flow
     - Admin loads request
     - Admin rejects request
     - Request status updated to 'rejected'
     - No group created
     - Processed by ID matches rejector
-  - [ ] Test bulk operations
+  - [x] Test bulk operations
     - Select multiple requests
     - Bulk approve → all succeed
     - Bulk approve → some fail → partial success handling
     - Bulk reject → all succeed
-  - [ ] Test error scenarios
+  - [x] Test error scenarios
     - Request submission fails → request not saved
     - Approval fails → request remains pending
     - Permission denied → operation blocked

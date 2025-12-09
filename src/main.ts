@@ -1,6 +1,5 @@
 import { churchtoolsClient } from '@churchtools/churchtools-client';
 import { GroupsBuilderApp } from './components/GroupsBuilderApp';
-import { getToastInstance } from './components/ToastNotification';
 import './styles/groups-builder.css';
 
 // only import reset.css in development mode to keep the production bundle small and to simulate CT environment

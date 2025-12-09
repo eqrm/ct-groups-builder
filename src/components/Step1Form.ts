@@ -106,8 +106,6 @@ export class Step1Form {
             this.currentUserId = null;
         }
     }
-        this.checkForDraft();
-    }
 
     private getVisibleGroupFields(): GroupDbField[] {
         const EXCLUDED_GROUP_FIELD_KEYS = new Set([
@@ -358,7 +356,10 @@ export class Step1Form {
         const container = this.container?.querySelector('#communities-group') as HTMLElement;
         if (!container) return;
 
-        if (this.formData.communityIds.length === 0) {
+        // Communities are only required if in requiredRuntimeFields
+        const isRequired = this.template?.requiredRuntimeFields?.includes('communityIds') ?? false;
+
+        if (isRequired && this.formData.communityIds.length === 0) {
             ValidationUI.showError(container, 'Bitte wählen Sie mindestens eine Community aus');
         } else {
             ValidationUI.clearValidation(container);
@@ -380,10 +381,16 @@ export class Step1Form {
     }
 
     private isFormValid(): boolean {
+        // Helper to check if a field is required
+        const isRequired = (field: RuntimeField): boolean => {
+            return this.template?.requiredRuntimeFields?.includes(field) ?? false;
+        };
+
         return (
             (!!this.formData.groupName.trim() || !this.isRuntime('groupName')) &&
             (this.formData.campusId !== null || !this.isRuntime('campusId')) &&
-            (this.formData.communityIds.length > 0 || !this.isRuntime('communityIds')) &&
+            // Communities are only required if in requiredRuntimeFields
+            (this.formData.communityIds.length > 0 || !this.isRuntime('communityIds') || !isRequired('communityIds')) &&
             (this.formData.leaderId !== null || !this.isRuntime('leaderId')) &&
             (this.formData.groupStatusId !== null || !this.isRuntime('groupStatusId'))
         );

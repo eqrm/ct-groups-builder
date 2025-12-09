@@ -1,5 +1,16 @@
 /**
  * Template Editor Component - Create and edit group templates
+ * 
+ * Organized into collapsible sections:
+ * 1. Basic Information - Template name, description, group type
+ * 2. Naming Scheme - Prefix, suffix, name template with variable support
+ * 3. Group Structure - Parent groups, child groups
+ * 4. Master Data - Campus, communities (age groups)
+ * 5. Fixed Members & Roles - Fixed member assignments with variable validation
+ * 6. Meeting Details - Target group, weekday, time, status
+ * 7. Custom Fields - Group-specific dbfields
+ * 8. Settings & Permissions - Visibility and signup settings
+ * 9. Runtime Configuration - Fields to query at creation time
  */
 
 import type {
@@ -22,6 +33,7 @@ import { FixedMembersEditor } from './FixedMembersEditor';
 import { NamingSchemeEditor, type NamingScheme } from './NamingSchemeEditor';
 import { RuntimeFieldsSelector } from './RuntimeFieldsSelector';
 import { DraftStore } from '../services/DraftStore';
+import { CollapsibleSection } from './CollapsibleSection';
 
 const EXCLUDED_GROUP_FIELD_KEYS = new Set([
     'name',
@@ -56,8 +68,9 @@ export class TemplateEditor {
     private onDelete?: (templateId: string) => void;
     private fixedMembers: GroupTemplate['fixedMembers'];
     private childGroupIds: number[];
-    private parentGroupId?: number;
+    private parentGroupIds: number[];  // Multi-parent support
     private runtimeFields: RuntimeField[];
+    private requiredRuntimeFields: RuntimeField[];  // Required runtime fields
     private groupTypeId?: number;
     private baseUrl?: string;
     private groupNameCache = new Map<number, string>();
@@ -71,6 +84,9 @@ export class TemplateEditor {
     private autosaveTimer: number | null = null;
     private hasUnsavedChanges: boolean = false;
     private container: HTMLElement | null = null;
+    
+    // Collapsible section references for validation/expansion
+    private sections: Map<string, CollapsibleSection> = new Map();
     constructor(
         template: GroupTemplate | null,
         campuses: Campus[],
@@ -92,7 +108,17 @@ export class TemplateEditor {
         this.onDelete = onDelete;
         this.fixedMembers = template?.fixedMembers ? [...template.fixedMembers] : [];
         this.childGroupIds = template?.childGroupIds ? [...template.childGroupIds] : [];
-        this.parentGroupId = template?.parentGroupId;
+        
+        // Multi-parent support: prefer parentGroupIds, fallback to legacy parentGroupId
+        if (template?.parentGroupIds && template.parentGroupIds.length > 0) {
+            this.parentGroupIds = [...template.parentGroupIds];
+        } else if (template?.parentGroupId) {
+            // Convert legacy single parent to array
+            this.parentGroupIds = [template.parentGroupId];
+        } else {
+            this.parentGroupIds = [];
+        }
+        
         this.groupTypeId = template?.groupTypeId ?? this.groupTypes[0]?.id;
         this.runtimeFields = template?.runtimeFields
             ? [...template.runtimeFields]
@@ -107,6 +133,9 @@ export class TemplateEditor {
                   'meetingTime',
                 'groupStatusId',
               ];
+        this.requiredRuntimeFields = template?.requiredRuntimeFields
+            ? [...template.requiredRuntimeFields]
+            : ['groupName', 'campusId', 'leaderId'];  // Default required fields
         this.baseUrl = baseUrl;
         this.customFieldValues = { ...(template?.groupFields || {}) };
         this.namingScheme = {
@@ -134,9 +163,15 @@ export class TemplateEditor {
                 const d = draft.data;
                 if (d.fixedMembers) this.fixedMembers = [...d.fixedMembers];
                 if (d.childGroupIds) this.childGroupIds = [...d.childGroupIds];
-                if (d.parentGroupId !== undefined) this.parentGroupId = d.parentGroupId;
+                // Multi-parent support: prefer parentGroupIds, fallback to legacy parentGroupId
+                if (d.parentGroupIds && d.parentGroupIds.length > 0) {
+                    this.parentGroupIds = [...d.parentGroupIds];
+                } else if (d.parentGroupId !== undefined) {
+                    this.parentGroupIds = [d.parentGroupId];
+                }
                 if (d.groupTypeId) this.groupTypeId = d.groupTypeId;
                 if (d.runtimeFields) this.runtimeFields = [...d.runtimeFields];
+                if (d.requiredRuntimeFields) this.requiredRuntimeFields = [...d.requiredRuntimeFields];
                 if (d.groupFields) this.customFieldValues = { ...d.groupFields };
                 if (d.namingScheme) {
                     this.namingScheme = {
@@ -172,9 +207,11 @@ export class TemplateEditor {
         const draftData: Partial<GroupTemplate> = {
             fixedMembers: this.fixedMembers,
             childGroupIds: this.childGroupIds,
-            parentGroupId: this.parentGroupId,
+            parentGroupIds: [...this.parentGroupIds],
+            parentGroupId: this.parentGroupIds.length > 0 ? this.parentGroupIds[0] : undefined,
             groupTypeId: this.groupTypeId,
             runtimeFields: this.runtimeFields,
+            requiredRuntimeFields: this.requiredRuntimeFields,
             groupFields: this.customFieldValues,
             namingScheme: this.namingScheme,
         };
@@ -275,8 +312,61 @@ export class TemplateEditor {
         const form = document.createElement('form');
         form.className = 'template-form';
 
+        // Clear section references
+        this.sections.clear();
+
+        // Determine if editing existing template (sections collapsed) or creating new (basic info open)
+        const isEditing = !!this.template;
+
+        // Section 1: Basic Information
+        form.appendChild(this.renderBasicInfoSection(!isEditing));
+
+        // Section 2: Naming Scheme
+        form.appendChild(this.renderNamingSchemeSection(false));
+
+        // Section 3: Group Structure
+        form.appendChild(this.renderGroupStructureSection(false));
+
+        // Section 4: Master Data (Campus, Communities)
+        form.appendChild(this.renderMasterDataSection(false));
+
+        // Section 5: Fixed Members & Roles
+        form.appendChild(this.renderFixedMembersSection(false));
+
+        // Section 6: Meeting Details
+        form.appendChild(this.renderMeetingDetailsSection(false));
+
+        // Section 7: Custom Fields (if any)
+        const customFieldsSection = this.renderCustomFieldsSection(false);
+        if (customFieldsSection) {
+            form.appendChild(customFieldsSection);
+        }
+
+        // Section 8: Settings & Permissions
+        form.appendChild(this.renderSettingsSection(false));
+
+        // Section 9: Runtime Configuration
+        form.appendChild(this.renderRuntimeConfigSection(false));
+
+        // Action Buttons
+        form.appendChild(this.renderActionButtons());
+
+        container.appendChild(form);
+
+        // Setup event handlers after form is in DOM
+        this.setupFormEventHandlers(form);
+
+        return container;
+    }
+
+    /**
+     * Section 1: Basic Information
+     */
+    private renderBasicInfoSection(defaultOpen: boolean): HTMLElement {
+        const children: HTMLElement[] = [];
+
         // Template Name
-        form.appendChild(this.createFormGroup(
+        children.push(this.createFormGroup(
             'Vorlagenname',
             'name',
             'text',
@@ -285,7 +375,7 @@ export class TemplateEditor {
         ));
 
         // Description
-        form.appendChild(this.createFormGroup(
+        children.push(this.createFormGroup(
             'Beschreibung',
             'description',
             'textarea',
@@ -293,11 +383,33 @@ export class TemplateEditor {
             false
         ));
 
-        // Naming Scheme Section
-        const namingSection = document.createElement('div');
-        namingSection.className = 'template-form-section';
-        
-        this.namingSchemeEditor = new NamingSchemeEditor(namingSection, {
+        // Group Type
+        children.push(this.createSelectGroup(
+            'Gruppentyp',
+            'groupTypeId',
+            this.groupTypes.map((gt) => ({ value: gt.id.toString(), label: gt.name })),
+            this.groupTypeId ? this.groupTypeId.toString() : '',
+            true
+        ));
+
+        const section = new CollapsibleSection({
+            title: 'Basisinformationen',
+            defaultOpen,
+            children,
+        });
+
+        this.sections.set('basicInfo', section);
+        return section.render();
+    }
+
+    /**
+     * Section 2: Naming Scheme
+     */
+    private renderNamingSchemeSection(defaultOpen: boolean): HTMLElement {
+        const sectionContent = document.createElement('div');
+        sectionContent.className = 'naming-scheme-section-content';
+
+        this.namingSchemeEditor = new NamingSchemeEditor(sectionContent, {
             scheme: this.namingScheme,
             onChange: (scheme) => {
                 this.namingScheme = scheme;
@@ -306,24 +418,67 @@ export class TemplateEditor {
         });
         this.namingSchemeEditor.init();
 
-        form.appendChild(namingSection);
+        const section = new CollapsibleSection({
+            title: 'Namensschema',
+            defaultOpen,
+            children: [sectionContent],
+        });
 
-        // Group Structure Section
-        const structureSection = document.createElement('div');
-        structureSection.className = 'template-form-section';
-        structureSection.innerHTML = '<h3>Gruppenstruktur</h3>';
+        this.sections.set('namingScheme', section);
+        return section.render();
+    }
 
-        // Group Type
-        structureSection.appendChild(this.createSelectGroup(
-            'Gruppentyp',
-            'groupTypeId',
-            this.groupTypes.map((gt) => ({ value: gt.id.toString(), label: gt.name })),
-            this.groupTypeId ? this.groupTypeId.toString() : '',
-            true
-        ));
+    /**
+     * Section 3: Group Structure (Parent/Child Groups)
+     */
+    private renderGroupStructureSection(defaultOpen: boolean): HTMLElement {
+        const children: HTMLElement[] = [];
+
+        // Parent Groups (multi-select search)
+        const parentGroupsBlock = document.createElement('div');
+        parentGroupsBlock.className = 'form-group';
+        parentGroupsBlock.innerHTML = `
+            <label for="parent-group-search">Übergeordnete Gruppen (optional)</label>
+            <div class="search-input-display">
+                <input type="text" id="parent-group-search" placeholder="Gruppe hinzufügen" autocomplete="off" readonly />
+                <button type="button" class="btn btn-secondary" id="parent-group-open-modal" aria-label="Übergeordnete Gruppe suchen">Suchen</button>
+            </div>
+            <div id="parent-group-list" class="badge-list"></div>
+            <p class="text-helper text-small">Sie können mehrere übergeordnete Gruppen auswählen.</p>
+        `;
+        children.push(parentGroupsBlock);
+
+        // Child Groups (multi-select search + list)
+        const childGroupsBlock = document.createElement('div');
+        childGroupsBlock.className = 'form-group';
+        childGroupsBlock.innerHTML = `
+            <label for="child-group-search">Untergeordnete Gruppen (optional)</label>
+            <div class="search-input-display">
+                <input type="text" id="child-group-search" placeholder="Gruppennamen suchen" autocomplete="off" readonly />
+                <button type="button" class="btn btn-secondary" id="child-group-open-modal" aria-label="Untergeordnete Gruppe suchen">Suchen</button>
+            </div>
+            <div id="child-group-list" class="badge-list"></div>
+        `;
+        children.push(childGroupsBlock);
+
+        const section = new CollapsibleSection({
+            title: 'Gruppenstruktur',
+            defaultOpen,
+            children,
+        });
+
+        this.sections.set('groupStructure', section);
+        return section.render();
+    }
+
+    /**
+     * Section 4: Master Data (Campus, Communities)
+     */
+    private renderMasterDataSection(defaultOpen: boolean): HTMLElement {
+        const children: HTMLElement[] = [];
 
         // Campus
-        structureSection.appendChild(this.createSelectGroup(
+        children.push(this.createSelectGroup(
             'Campus',
             'campusId',
             this.campuses.map(c => ({ value: c.id.toString(), label: c.name })),
@@ -366,103 +521,26 @@ export class TemplateEditor {
         });
         fieldset.appendChild(checkboxContainer);
         ageGroupsGroup.appendChild(fieldset);
-        structureSection.appendChild(ageGroupsGroup);
+        children.push(ageGroupsGroup);
 
-        // Parent Group (search)
-        const parentGroup = document.createElement('div');
-        parentGroup.className = 'form-group';
-        parentGroup.innerHTML = `
-            <label for="parent-group-search">Übergeordnete Gruppe (optional)</label>
-            <div class="search-input-display">
-                <input type="text" id="parent-group-search" placeholder="Gruppe auswählen" value="${this.parentGroupId ? `ID ${this.parentGroupId}` : ''}" autocomplete="off" readonly />
-                <button type="button" class="btn btn-secondary" id="parent-group-open-modal" aria-label="Übergeordnete Gruppe suchen">Suchen</button>
-            </div>
-            ${this.parentGroupId ? `<small class="text-muted">Aktuell: ID ${this.parentGroupId}</small>` : ''}
-        `;
-        structureSection.appendChild(parentGroup);
+        const section = new CollapsibleSection({
+            title: 'Stammdaten',
+            defaultOpen,
+            children,
+        });
 
-        // Child Groups (search + list)
-        const childGroupsBlock = document.createElement('div');
-        childGroupsBlock.className = 'form-group';
-        childGroupsBlock.innerHTML = `
-            <label for="child-group-search">Untergeordnete Gruppen (optional)</label>
-            <div class="search-input-display">
-                <input type="text" id="child-group-search" placeholder="Gruppennamen suchen" autocomplete="off" readonly />
-                <button type="button" class="btn btn-secondary" id="child-group-open-modal" aria-label="Untergeordnete Gruppe suchen">Suchen</button>
-            </div>
-            <div id="child-group-list" class="badge-list"></div>
-        `;
-        structureSection.appendChild(childGroupsBlock);
+        this.sections.set('masterData', section);
+        return section.render();
+    }
 
-        form.appendChild(structureSection);
+    /**
+     * Section 5: Fixed Members & Roles
+     */
+    private renderFixedMembersSection(defaultOpen: boolean): HTMLElement {
+        const sectionContent = document.createElement('div');
+        sectionContent.className = 'fixed-members-section-content';
 
-            // Group Options Section
-            const optionsSection = document.createElement('div');
-            optionsSection.className = 'template-form-section';
-            optionsSection.innerHTML = '<h3>Gruppen-Optionen</h3>';
-
-            optionsSection.appendChild(
-                this.createSelectGroup(
-                    'Zielgruppe',
-                    'targetGroupId',
-                    [{ value: '33', label: 'Keine (33)' }],
-                    this.template?.targetGroupId?.toString() || '',
-                    false
-                )
-            );
-
-            const weekdayOptions = [
-                { value: '0', label: 'Sonntag' },
-                { value: '1', label: 'Montag' },
-                { value: '2', label: 'Dienstag' },
-                { value: '3', label: 'Mittwoch' },
-                { value: '4', label: 'Donnerstag' },
-                { value: '5', label: 'Freitag' },
-                { value: '6', label: 'Samstag' },
-            ];
-            optionsSection.appendChild(
-                this.createSelectGroup(
-                    'Wochentag',
-                    'weekday',
-                    weekdayOptions,
-                    this.template?.weekday?.toString() ?? '',
-                    false
-                )
-            );
-
-            optionsSection.appendChild(
-                this.createFormGroup(
-                    'Uhrzeit (HH:MM)',
-                    'meetingTime',
-                    'time',
-                    this.template?.meetingTime || '',
-                    false
-                )
-            );
-
-            optionsSection.appendChild(
-                this.createSelectGroup(
-                    'Status',
-                    'groupStatusId',
-                    GROUP_STATUS_OPTIONS.map(({ value, label }) => ({ value: value.toString(), label })),
-                    (this.template?.groupStatusId ?? GROUP_CONFIG.GROUP_STATUS_ID).toString(),
-                    true
-                )
-            );
-
-            form.appendChild(optionsSection);
-
-            // Additional group fields (dynamic dbfields)
-            const customFieldsSection = this.renderCustomGroupFieldsSection();
-            if (customFieldsSection) {
-                form.appendChild(customFieldsSection);
-            }
-
-        // Fixed Members Section
-        const fixedMembersSection = document.createElement('div');
-        fixedMembersSection.className = 'template-form-section';
-        
-        this.fixedMembersEditor = new FixedMembersEditor(fixedMembersSection, {
+        this.fixedMembersEditor = new FixedMembersEditor(sectionContent, {
             members: this.fixedMembers,
             groupTypeId: this.groupTypeId,
             onChange: (members) => {
@@ -472,14 +550,122 @@ export class TemplateEditor {
         });
         void this.fixedMembersEditor.init();
 
-        form.appendChild(fixedMembersSection);
+        const section = new CollapsibleSection({
+            title: 'Feste Mitglieder & Rollen',
+            defaultOpen,
+            children: [sectionContent],
+        });
 
-        // Visibility Section
-        const visibilitySection = document.createElement('div');
-        visibilitySection.className = 'template-form-section';
-        visibilitySection.innerHTML = '<h3>Sichtbarkeit</h3>';
+        this.sections.set('fixedMembers', section);
+        return section.render();
+    }
 
-        visibilitySection.appendChild(this.createSelectGroup(
+    /**
+     * Section 6: Meeting Details (Target Group, Weekday, Time, Status)
+     */
+    private renderMeetingDetailsSection(defaultOpen: boolean): HTMLElement {
+        const children: HTMLElement[] = [];
+
+        children.push(
+            this.createSelectGroup(
+                'Zielgruppe',
+                'targetGroupId',
+                [{ value: '33', label: 'Keine (33)' }],
+                this.template?.targetGroupId?.toString() || '',
+                false
+            )
+        );
+
+        const weekdayOptions = [
+            { value: '0', label: 'Sonntag' },
+            { value: '1', label: 'Montag' },
+            { value: '2', label: 'Dienstag' },
+            { value: '3', label: 'Mittwoch' },
+            { value: '4', label: 'Donnerstag' },
+            { value: '5', label: 'Freitag' },
+            { value: '6', label: 'Samstag' },
+        ];
+        children.push(
+            this.createSelectGroup(
+                'Wochentag',
+                'weekday',
+                weekdayOptions,
+                this.template?.weekday?.toString() ?? '',
+                false
+            )
+        );
+
+        children.push(
+            this.createFormGroup(
+                'Uhrzeit (HH:MM)',
+                'meetingTime',
+                'time',
+                this.template?.meetingTime || '',
+                false
+            )
+        );
+
+        children.push(
+            this.createSelectGroup(
+                'Status',
+                'groupStatusId',
+                GROUP_STATUS_OPTIONS.map(({ value, label }) => ({ value: value.toString(), label })),
+                (this.template?.groupStatusId ?? GROUP_CONFIG.GROUP_STATUS_ID).toString(),
+                true
+            )
+        );
+
+        const section = new CollapsibleSection({
+            title: 'Treffen-Details',
+            defaultOpen,
+            children,
+        });
+
+        this.sections.set('meetingDetails', section);
+        return section.render();
+    }
+
+    /**
+     * Section 7: Custom Fields (Dynamic dbfields)
+     */
+    private renderCustomFieldsSection(defaultOpen: boolean): HTMLElement | null {
+        const fields = this.getVisibleGroupFields();
+        if (fields.length === 0) return null;
+
+        const children: HTMLElement[] = [];
+
+        fields.forEach((field) => {
+            const group = document.createElement('div');
+            group.className = 'form-group';
+
+            const labelEl = document.createElement('label');
+            labelEl.textContent = field.name || field.key;
+            group.appendChild(labelEl);
+
+            const control = this.createCustomFieldControl(field);
+            group.appendChild(control);
+
+            children.push(group);
+        });
+
+        const section = new CollapsibleSection({
+            title: 'Zusätzliche Gruppenfelder',
+            defaultOpen,
+            children,
+        });
+
+        this.sections.set('customFields', section);
+        return section.render();
+    }
+
+    /**
+     * Section 8: Settings & Permissions (Visibility, Signup)
+     */
+    private renderSettingsSection(defaultOpen: boolean): HTMLElement {
+        const children: HTMLElement[] = [];
+
+        // Visibility
+        children.push(this.createSelectGroup(
             'Sichtbarkeit',
             'visibility',
             [
@@ -492,12 +678,11 @@ export class TemplateEditor {
             true
         ));
 
-        form.appendChild(visibilitySection);
-
-        // Registration Settings Section
-        const settingsSection = document.createElement('div');
-        settingsSection.className = 'template-form-section';
-        settingsSection.innerHTML = '<h3>Anmelde-Optionen (optional)</h3>';
+        // Registration Settings
+        const settingsHeader = document.createElement('h4');
+        settingsHeader.className = 'subsection-header';
+        settingsHeader.textContent = 'Anmelde-Optionen';
+        children.push(settingsHeader);
 
         const settings = this.template?.settings || {
             allowChildRegistration: false,
@@ -506,28 +691,28 @@ export class TemplateEditor {
             allowSpouseRegistration: false,
         };
 
-        settingsSection.appendChild(this.createCheckboxGroup(
+        children.push(this.createCheckboxGroup(
             'allowOtherRegistration',
             'Additional people may also be signed up',
             settings.allowOtherRegistration,
             'The person signing up may also sign up persons other than themselves.'
         ));
 
-        settingsSection.appendChild(this.createCheckboxGroup(
+        children.push(this.createCheckboxGroup(
             'allowSameEmailRegistration',
             'People with the same e-mail address',
             settings.allowSameEmailRegistration,
             'If several people are registered in ChurchTools with the same e-mail address, they can be signed up together.'
         ));
 
-        settingsSection.appendChild(this.createCheckboxGroup(
+        children.push(this.createCheckboxGroup(
             'allowSpouseRegistration',
             'Spouse',
             settings.allowSpouseRegistration,
             'If spouses are maintained in ChurchTools via relationships, they can also be signed up.'
         ));
 
-        settingsSection.appendChild(this.createCheckboxGroup(
+        children.push(this.createCheckboxGroup(
             'allowChildRegistration',
             'Your own children',
             settings.allowChildRegistration,
@@ -535,31 +720,131 @@ export class TemplateEditor {
         ));
 
         const signupConditions = this.template?.signupConditions || { canSignUpAsNewPerson: false };
-        settingsSection.appendChild(this.createCheckboxGroup(
+        children.push(this.createCheckboxGroup(
             'canSignUpAsNewPerson',
             'Any persons',
             signupConditions.canSignUpAsNewPerson,
             'Any other persons may also be signed up, provided they give their consent.'
         ));
 
-        form.appendChild(settingsSection);
+        const section = new CollapsibleSection({
+            title: 'Einstellungen & Berechtigungen',
+            defaultOpen,
+            children,
+        });
 
-        // Runtime fields section
-        const runtimeSection = document.createElement('div');
-        runtimeSection.className = 'template-form-section';
-        
-        this.runtimeFieldsSelector = new RuntimeFieldsSelector(runtimeSection, {
+        this.sections.set('settings', section);
+        return section.render();
+    }
+
+    /**
+     * Section 9: Runtime Configuration
+     */
+    private renderRuntimeConfigSection(defaultOpen: boolean): HTMLElement {
+        const sectionContent = document.createElement('div');
+        sectionContent.className = 'runtime-fields-section-content';
+
+        // Runtime fields selector
+        this.runtimeFieldsSelector = new RuntimeFieldsSelector(sectionContent, {
             selectedFields: this.runtimeFields,
             onChange: (fields) => {
                 this.runtimeFields = fields;
+                // Remove any required fields that are no longer runtime fields
+                this.requiredRuntimeFields = this.requiredRuntimeFields.filter(f => fields.includes(f));
+                this.updateRequiredFieldsUI();
                 this.scheduleAutosave();
             },
         });
         this.runtimeFieldsSelector.init();
 
-        form.appendChild(runtimeSection);
+        // Required fields section
+        const requiredSection = document.createElement('div');
+        requiredSection.className = 'required-fields-section mt-lg';
+        requiredSection.innerHTML = `
+            <h3>Erforderliche Felder</h3>
+            <p class="text-helper mb-md">Markieren Sie Felder, die bei der Gruppenerstellung zwingend ausgefüllt werden müssen. Nur Felder, die oben als Laufzeitfelder aktiviert sind, können als erforderlich markiert werden.</p>
+            <div class="required-fields-list"></div>
+        `;
+        sectionContent.appendChild(requiredSection);
 
-        // Action Buttons
+        // Render required fields checkboxes
+        this.updateRequiredFieldsUI();
+
+        const section = new CollapsibleSection({
+            title: 'Laufzeit-Konfiguration',
+            defaultOpen,
+            children: [sectionContent],
+        });
+
+        this.sections.set('runtimeConfig', section);
+        return section.render();
+    }
+
+    /**
+     * Update the required fields UI based on current runtime fields
+     */
+    private updateRequiredFieldsUI(): void {
+        const container = this.container?.querySelector('.required-fields-list');
+        if (!container) return;
+
+        container.innerHTML = '';
+
+        const fieldLabels: Record<RuntimeField, string> = {
+            groupName: 'Gruppenname',
+            campusId: 'Campus',
+            communityIds: 'Communities',
+            leaderId: 'Leiter',
+            hubLeaderId: 'Hub-Leiter',
+            targetGroupId: 'Zielgruppe',
+            weekday: 'Wochentag',
+            meetingTime: 'Uhrzeit',
+            meetingRhythmId: 'Rhythmus',
+            groupStatusId: 'Status',
+            parentGroupIds: 'Elterngruppen',
+            fixedMembers: 'Feste Mitglieder',
+        };
+
+        // Only show fields that are currently runtime fields
+        this.runtimeFields.forEach((field) => {
+            const checkbox = document.createElement('div');
+            checkbox.className = 'form-group checkbox';
+
+            const label = document.createElement('label');
+            label.className = 'checkbox-label';
+
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.name = `required_${field}`;
+            input.checked = this.requiredRuntimeFields.includes(field);
+            input.addEventListener('change', () => {
+                if (input.checked) {
+                    if (!this.requiredRuntimeFields.includes(field)) {
+                        this.requiredRuntimeFields.push(field);
+                    }
+                } else {
+                    this.requiredRuntimeFields = this.requiredRuntimeFields.filter(f => f !== field);
+                }
+                this.scheduleAutosave();
+            });
+
+            label.appendChild(input);
+            label.appendChild(document.createTextNode(fieldLabels[field] || field));
+            checkbox.appendChild(label);
+            container.appendChild(checkbox);
+        });
+
+        if (this.runtimeFields.length === 0) {
+            const message = document.createElement('p');
+            message.className = 'text-helper text-muted';
+            message.textContent = 'Keine Laufzeitfelder ausgewählt. Wählen Sie oben zuerst Laufzeitfelder aus.';
+            container.appendChild(message);
+        }
+    }
+
+    /**
+     * Render action buttons (Save, Cancel, Delete)
+     */
+    private renderActionButtons(): HTMLElement {
         const buttons = document.createElement('div');
         buttons.className = 'template-form-buttons';
 
@@ -567,24 +852,14 @@ export class TemplateEditor {
         saveButton.type = 'button';
         saveButton.className = 'btn btn-primary';
         saveButton.textContent = this.template ? 'Aktualisieren' : 'Speichern';
-        saveButton.addEventListener('click', () => this.handleSave(form));
+        saveButton.id = 'template-save-btn';
         buttons.appendChild(saveButton);
 
         const cancelButton = document.createElement('button');
         cancelButton.type = 'button';
         cancelButton.className = 'btn btn-secondary';
         cancelButton.textContent = 'Abbrechen';
-        cancelButton.addEventListener('click', () => {
-            if (this.hasUnsavedChanges) {
-                if (confirm('Sie haben ungespeicherte Änderungen. Möchten Sie wirklich abbrechen?')) {
-                    this.cleanup();
-                    this.onCancel();
-                }
-            } else {
-                this.cleanup();
-                this.onCancel();
-            }
-        });
+        cancelButton.id = 'template-cancel-btn';
         buttons.appendChild(cancelButton);
 
         if (this.onDelete && this.template?.id) {
@@ -592,26 +867,19 @@ export class TemplateEditor {
             deleteButton.type = 'button';
             deleteButton.className = 'btn btn-danger';
             deleteButton.textContent = 'Löschen';
-            deleteButton.addEventListener('click', async () => {
-                const confirmed = await getConfirmationDialog().show({
-                    title: 'Vorlage löschen',
-                    message: 'Möchten Sie diese Vorlage wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.',
-                    confirmText: 'Löschen',
-                    cancelText: 'Abbrechen',
-                    isDanger: true
-                });
-                if (confirmed) {
-                    this.onDelete!(this.template!.id!);
-                }
-            });
+            deleteButton.id = 'template-delete-btn';
             buttons.appendChild(deleteButton);
         }
 
-        form.appendChild(buttons);
-        container.appendChild(form);
+        return buttons;
+    }
 
+    /**
+     * Setup all event handlers after form is rendered
+     */
+    private setupFormEventHandlers(form: HTMLFormElement): void {
         // Discard draft button
-        const discardDraftBtn = container.querySelector('#discard-draft-btn') as HTMLButtonElement;
+        const discardDraftBtn = this.container?.querySelector('#discard-draft-btn') as HTMLButtonElement;
         if (discardDraftBtn) {
             discardDraftBtn.addEventListener('click', () => this.discardDraft());
         }
@@ -625,7 +893,42 @@ export class TemplateEditor {
         // Add keyboard shortcuts
         this.setupKeyboardShortcuts(form);
 
-        // Add validation event listeners
+        // Save button
+        const saveBtn = form.querySelector('#template-save-btn');
+        saveBtn?.addEventListener('click', () => this.handleSave(form));
+
+        // Cancel button
+        const cancelBtn = form.querySelector('#template-cancel-btn');
+        cancelBtn?.addEventListener('click', () => {
+            if (this.hasUnsavedChanges) {
+                if (confirm('Sie haben ungespeicherte Änderungen. Möchten Sie wirklich abbrechen?')) {
+                    this.cleanup();
+                    this.onCancel();
+                }
+            } else {
+                this.cleanup();
+                this.onCancel();
+            }
+        });
+
+        // Delete button
+        const deleteBtn = form.querySelector('#template-delete-btn');
+        if (deleteBtn && this.onDelete && this.template?.id) {
+            deleteBtn.addEventListener('click', async () => {
+                const confirmed = await getConfirmationDialog().show({
+                    title: 'Vorlage löschen',
+                    message: 'Möchten Sie diese Vorlage wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.',
+                    confirmText: 'Löschen',
+                    cancelText: 'Abbrechen',
+                    isDanger: true
+                });
+                if (confirmed) {
+                    this.onDelete!(this.template!.id!);
+                }
+            });
+        }
+
+        // Template name validation
         const templateNameInput = form.querySelector('input[name="name"]') as HTMLInputElement;
         if (templateNameInput) {
             templateNameInput.addEventListener('input', () => {
@@ -636,6 +939,7 @@ export class TemplateEditor {
             });
         }
 
+        // Description
         const descriptionInput = form.querySelector('textarea[name="description"]') as HTMLTextAreaElement;
         if (descriptionInput) {
             descriptionInput.addEventListener('input', () => {
@@ -643,6 +947,7 @@ export class TemplateEditor {
             });
         }
 
+        // Campus validation
         const campusSelect = form.querySelector('select[name="campusId"]') as HTMLSelectElement;
         if (campusSelect) {
             campusSelect.addEventListener('change', () => {
@@ -651,6 +956,7 @@ export class TemplateEditor {
             });
         }
 
+        // Communities validation
         const communitiesCheckboxGroup = form.querySelector('.form-group .checkbox-group') as HTMLElement;
         if (communitiesCheckboxGroup) {
             const checkboxes = communitiesCheckboxGroup.querySelectorAll('input[type="checkbox"]');
@@ -662,7 +968,7 @@ export class TemplateEditor {
             });
         }
 
-        // React to group type changes to refresh roles
+        // Group type changes (refresh roles)
         const groupTypeSelect = form.querySelector('select[name="groupTypeId"]') as HTMLSelectElement | null;
         if (groupTypeSelect) {
             groupTypeSelect.addEventListener('change', (e) => {
@@ -674,31 +980,38 @@ export class TemplateEditor {
         }
 
         // Parent group search (modal)
+        this.setupParentGroupSearch(form);
+
+        // Child group search (modal)
+        this.setupChildGroupSearch(form);
+    }
+
+    /**
+     * Setup parent group search functionality (multi-select)
+     */
+    private setupParentGroupSearch(form: HTMLFormElement): void {
         const parentSearch = form.querySelector('#parent-group-search') as HTMLInputElement;
         const parentBtn = form.querySelector('#parent-group-open-modal') as HTMLButtonElement;
-        if (parentSearch && parentBtn) {
-            const parentGroupLabel = parentSearch.closest('.form-group')?.querySelector('small.text-muted');
-            const setParentDisplay = (id: number, name?: string) => {
-                const label = name ? `${name} (ID ${id})` : `ID ${id}`;
-                parentSearch.value = label;
-                if (parentGroupLabel) {
-                    parentGroupLabel.textContent = `Aktuell: ${label}`;
-                }
-            };
-
+        const parentList = form.querySelector('#parent-group-list') as HTMLElement;
+        
+        // Render existing parent groups
+        if (parentList) {
+            void this.renderParentGroupList(parentList);
+        }
+        
+        if (parentSearch && parentBtn && parentList) {
             const openParentModal = () => {
-                this.openGroupModal('Übergeordnete Gruppe auswählen', (group: SearchResult) => {
-                    this.parentGroupId = group.id;
-                    this.groupNameCache.set(group.id, group.name);
-                    this.scheduleAutosave();
-                    setParentDisplay(group.id, group.name);
+                this.openGroupModal('Übergeordnete Gruppe hinzufügen', (group: SearchResult) => {
+                    // Add to array if not already present
+                    if (!this.parentGroupIds.includes(group.id)) {
+                        this.parentGroupIds.push(group.id);
+                        this.groupNameCache.set(group.id, group.name);
+                        this.scheduleAutosave();
+                    }
+                    parentSearch.value = '';
+                    void this.renderParentGroupList(parentList);
                 });
             };
-
-            // Hydrate existing parent name if known
-            if (this.parentGroupId) {
-                void this.resolveGroupName(this.parentGroupId).then((name) => setParentDisplay(this.parentGroupId as number, name));
-            }
 
             parentSearch.addEventListener('click', openParentModal);
             parentSearch.addEventListener('keydown', (e: KeyboardEvent) => {
@@ -709,14 +1022,62 @@ export class TemplateEditor {
             });
             parentBtn.addEventListener('click', openParentModal);
         }
+    }
 
-        // Child group search (modal)
+    /**
+     * Render the list of parent groups as chips/badges
+     */
+    private async renderParentGroupList(listEl: HTMLElement): Promise<void> {
+        listEl.innerHTML = '';
+        if (this.parentGroupIds.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'text-muted text-small';
+            empty.textContent = 'Keine übergeordneten Gruppen ausgewählt.';
+            listEl.appendChild(empty);
+            return;
+        }
+
+        const rows = await Promise.all(
+            this.parentGroupIds.map(async (id, index) => {
+                const badge = document.createElement('span');
+                badge.className = 'badge badge-primary';
+                const name = await this.resolveGroupName(id);
+                badge.textContent = name ? `${name} (ID ${id})` : `ID ${id}`;
+
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'btn btn-link btn-sm';
+                remove.textContent = '×';
+                remove.setAttribute('aria-label', `Gruppe ${name || id} entfernen`);
+                remove.addEventListener('click', () => {
+                    this.parentGroupIds.splice(index, 1);
+                    this.scheduleAutosave();
+                    void this.renderParentGroupList(listEl);
+                });
+
+                const row = document.createElement('div');
+                row.className = 'fixed-member-row';
+                row.appendChild(badge);
+                row.appendChild(remove);
+                return row;
+            })
+        );
+
+        rows.forEach((row) => listEl.appendChild(row));
+    }
+
+    /**
+     * Setup child group search functionality
+     */
+    private setupChildGroupSearch(form: HTMLFormElement): void {
         const childSearch = form.querySelector('#child-group-search') as HTMLInputElement;
         const childBtn = form.querySelector('#child-group-open-modal') as HTMLButtonElement;
         const childList = form.querySelector('#child-group-list') as HTMLElement;
+        
         if (childList) {
             void this.renderChildGroupList(childList);
         }
+        
         if (childSearch && childBtn && childList) {
             const openChildModal = () => {
                 this.openGroupModal('Untergeordnete Gruppe auswählen', (group: SearchResult) => {
@@ -738,8 +1099,17 @@ export class TemplateEditor {
             });
             childBtn.addEventListener('click', openChildModal);
         }
+    }
 
-        return container;
+    /**
+     * Expand section containing the given element
+     */
+    private expandSectionContainingElement(element: HTMLElement): void {
+        // Find the closest collapsible section
+        const sectionEl = element.closest('.collapsible-section') as HTMLDetailsElement;
+        if (sectionEl) {
+            sectionEl.open = true;
+        }
     }
 
     private createFormGroup(label: string, name: string, type: string, value: string, required: boolean): HTMLElement {
@@ -879,31 +1249,6 @@ export class TemplateEditor {
             .filter((field) => !field.hideInFrontend)
             .filter((field) => field.createdByChurch === true || ALLOWED_SYSTEM_FIELDS.has(field.key))
             .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    }
-
-    private renderCustomGroupFieldsSection(): HTMLElement | null {
-        const fields = this.getVisibleGroupFields();
-        if (fields.length === 0) return null;
-
-        const section = document.createElement('div');
-        section.className = 'template-form-section';
-        section.innerHTML = '<h3>Zusätzliche Gruppenfelder</h3>';
-
-        fields.forEach((field) => {
-            const group = document.createElement('div');
-            group.className = 'form-group';
-
-            const labelEl = document.createElement('label');
-            labelEl.textContent = field.name || field.key;
-            group.appendChild(labelEl);
-
-            const control = this.createCustomFieldControl(field);
-            group.appendChild(control);
-
-            section.appendChild(group);
-        });
-
-        return section;
     }
 
     private createCustomFieldControl(field: GroupDbField): HTMLElement {
@@ -1182,7 +1527,10 @@ export class TemplateEditor {
                 prefix: this.namingScheme.prefix || undefined,
                 suffix: this.namingScheme.suffix || undefined,
             },
-            parentGroupId: this.parentGroupId,
+            // Multi-parent support: save as parentGroupIds array
+            parentGroupIds: [...this.parentGroupIds],
+            // Legacy field for backward compatibility (use first parent if any)
+            parentGroupId: this.parentGroupIds.length > 0 ? this.parentGroupIds[0] : undefined,
             childGroupIds: [...this.childGroupIds],
             groupTypeId: groupTypeIdRaw ? parseInt(groupTypeIdRaw, 10) : this.groupTypeId,
             visibility: (formData.get('visibility') as string) as 'public' | 'intern' | 'restricted' | 'hidden',
@@ -1194,6 +1542,7 @@ export class TemplateEditor {
             groupStatusId: groupStatusRaw ? parseInt(groupStatusRaw, 10) : GROUP_CONFIG.GROUP_STATUS_ID,
             fixedMembers: this.fixedMembers,
             runtimeFields: this.runtimeFields,
+            requiredRuntimeFields: this.requiredRuntimeFields,
             settings: {
                 allowChildRegistration: (form.querySelector('input[name="allowChildRegistration"]') as HTMLInputElement)?.checked || false,
                 allowOtherRegistration: (form.querySelector('input[name="allowOtherRegistration"]') as HTMLInputElement)?.checked || false,
@@ -1222,17 +1571,26 @@ export class TemplateEditor {
         });
 
         if (!name) {
+            const nameInput = form.querySelector('input[name="name"]') as HTMLElement;
             toast.showError('Vorlagenname ist erforderlich.');
+            this.expandSectionContainingElement(nameInput);
+            nameInput?.focus();
             return false;
         }
 
         if (!campusId) {
+            const campusSelect = form.querySelector('select[name="campusId"]') as HTMLElement;
             toast.showError('Campus ist erforderlich.');
+            this.expandSectionContainingElement(campusSelect);
+            campusSelect?.focus();
             return false;
         }
 
         if (!hasAgeGroup) {
+            const checkboxGroup = form.querySelector('.checkbox-group') as HTMLElement;
             toast.showError('Mindestens eine Community muss ausgewählt werden.');
+            this.expandSectionContainingElement(checkboxGroup);
+            checkboxGroup?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return false;
         }
 

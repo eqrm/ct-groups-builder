@@ -16,8 +16,6 @@ import {
     deleteCustomDataValue,
 } from '../utils/kv-store';
 import type { CustomModuleDataCategory } from '../utils/ct-types';
-import { CategoryManager } from './CategoryManager';
-import { churchtoolsClient } from '@churchtools/churchtools-client';
 
 const CATEGORY_KEY = 'templates';
 const CATEGORY_NAME = 'Group Templates';

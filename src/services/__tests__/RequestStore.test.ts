@@ -45,7 +45,7 @@ describe('RequestStore', () => {
         } as any);
 
         // Mock category creation
-        vi.mocked(kvStore.getCustomDataCategory).mockResolvedValue(null);
+        vi.mocked(kvStore.getCustomDataCategory).mockResolvedValue(undefined);
         vi.mocked(kvStore.createCustomDataCategory).mockResolvedValue({
             id: 100,
             shorty: 'requests-eGroup',
